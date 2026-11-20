@@ -1,3 +1,8 @@
+---
+name: brand
+description: Accountable's fonts, colors and tone. Use for any UI work.
+# (comment) Brand guidelines for this project. Use when writing user-facing copy, documentation, UI text, or any content that should follow the project's voice, terminology, and visual style.
+---
 # Brand
 
 ## Fonts
