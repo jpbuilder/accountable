@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accountable mockup D: Combined</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#F0F4F5; --panel:#FFFFFF; --ink:#073B4C; --ink-2:#3D5E68;
+  --sea:#06D6A0; --sea-ink:#05805F; --marigold:#FFC145; --marigold-ink:#8A5D00;
+  --coral:#F78C6B; --coral-ink:#A34A24; --cerulean:#118AB2; --cerulean-d:#0E7090;
+  --raspberry:#EF476F; --raspberry-d:#B3173F; --mist:#CDD8DB; --mist-tint:#E6EEF0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:"Instrument Sans",system-ui,sans-serif;font-size:14px;line-height:1.45}
+h1,h2{margin:0}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:208px minmax(0,1fr);min-height:100vh}
+.side{background:var(--panel);border-radius:16px;margin:16px;padding:22px 14px;position:sticky;top:16px;height:calc(100vh - 32px);display:flex;flex-direction:column;gap:24px}
+.wordmark{font-family:"Instrument Serif",serif;font-size:26px;padding:0 10px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav a,.nav span{padding:10px 12px;border-radius:999px;font-weight:500;color:var(--ink);text-decoration:none}
+.nav span{color:var(--ink-2);font-weight:400}
+.nav a:hover{background:var(--mist-tint)}
+.nav a[aria-current="page"]{background:var(--ink);color:#FFFFFF;font-weight:600}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--cerulean);outline-offset:2px}
+main{padding:30px 40px 56px 14px;min-width:0}
+.view[hidden]{display:none}
+h1{font-size:34px;font-weight:600;letter-spacing:-.5px}
+.accent{font-family:"Instrument Serif",serif;font-size:24px;color:var(--sea-ink);margin:2px 0 24px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;margin-bottom:20px}
+.c12{grid-column:span 12}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}
+.panel{background:var(--panel);border-radius:16px;padding:24px 26px;min-width:0}
+.panel h2{font-size:16px;font-weight:600}
+.sub{font-size:13px;color:var(--ink-2);margin:4px 0 16px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-bottom:20px;padding:28px 30px}
+.lbl{display:flex;align-items:center;gap:9px;color:var(--ink-2);font-size:14px}
+.big{font-family:"JetBrains Mono",monospace;font-size:40px;font-weight:500;letter-spacing:-1px;margin-top:14px;line-height:1.1}
+.note{font-size:13px;color:var(--ink-2);margin-top:8px}
+svg{width:100%;height:auto;display:block}
+.axis{font-family:"JetBrains Mono",monospace;font-size:12px;fill:var(--ink)}
+.stack{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:3px;margin:4px 0 14px}
+.legrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.legrow div{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;background:var(--page);border-radius:12px;padding:14px 16px}
+.legrow .nm{font-size:14px;font-weight:600}
+.legrow .v{grid-column:1 / -1;font-family:"JetBrains Mono",monospace;font-size:15px;font-weight:500}
+.fun{display:grid;grid-template-columns:92px 1fr 40px;gap:12px;align-items:center;margin:10px 0}
+.fun .area{display:flex;justify-content:center}
+.fun .bar{height:34px;border-radius:8px}
+.fun .mono{text-align:right;font-size:16px;font-weight:500}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 0}
+.t{font-weight:500}
+.o{font-size:13px;color:var(--ink-2)}
+.pill{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.pill.over{background:#FBE3EA;color:var(--raspberry-d)}
+.pill.soon{background:var(--mist-tint);color:var(--ink)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--cerulean-d);margin:0}
+.ev{display:grid;grid-template-columns:118px 8px 1fr;gap:12px;align-items:start;padding:11px 0}
+.ev i{width:8px;height:8px;border-radius:50%;background:var(--cerulean);margin-top:7px}
+.ev .time{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink-2)}
+ul{list-style:none;margin:0;padding:0}
+/* pipeline page, from option B */
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding:22px 26px;margin-bottom:24px}
+.totals .big{font-size:32px;margin-top:8px}
+.lanes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-items:stretch}
+.lane{display:flex;flex-direction:column;gap:12px;min-width:0}
+.lane-h{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
+.pill-stage{font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;white-space:nowrap}
+.lane-h .cnt{font-size:15px;font-weight:500}
+.lane-v{font-family:"JetBrains Mono",monospace;font-size:17px;font-weight:500}
+.lane-e{font-size:13px;color:var(--ink-2);margin-top:-8px}
+.add{font:inherit;font-size:13px;font-weight:600;background:var(--mist);color:var(--ink);border:0;border-radius:999px;padding:8px 12px;cursor:pointer;text-align:left}
+.card{background:var(--panel);border-radius:14px;padding:14px 14px 13px}
+.card a{font-weight:600;color:var(--ink);text-decoration:none;font-size:15px;line-height:1.3}
+.card .org{font-size:13px;color:var(--ink-2);margin-top:3px}
+.card .val{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.card .val b{font-family:"JetBrains Mono",monospace;font-size:17px;font-weight:500}
+.prob{font-family:"JetBrains Mono",monospace;font-size:12px;background:var(--page);padding:3px 8px;border-radius:999px}
+.card .when{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink-2);margin-top:8px}
+.late{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--raspberry-d);margin-top:8px}
+.late::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--raspberry)}
+.more{font-size:13px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="wordmark">Accountable</div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#dashboard" aria-current="page">Dashboard</a>
+      <span>Organizations</span>
+      <span>Contacts</span>
+      <span>Deals</span>
+      <a href="#pipeline">Pipeline</a>
+    </nav>
+  </aside>
+
+  <main>
+    <section id="view-dashboard" class="view" aria-labelledby="h-dash">
+      <header>
+        <h1 id="h-dash">Dashboard</h1>
+        <p class="accent">How sales are going</p>
+      </header>
+
+      <div class="panel hero">
+        <div><div class="lbl"><i class="dot" style="background:#06D6A0"></i>Revenue won</div><div class="big">$706,000</div><div class="note">Last 12 months, USD</div></div>
+        <div><div class="lbl"><i class="dot" style="background:#118AB2"></i>Deals won</div><div class="big">30</div><div class="note">Last 12 months</div></div>
+        <div><div class="lbl"><i class="dot" style="background:#FFC145"></i>Open pipeline</div><div class="big">$550,200</div><div class="note">22 open deals, USD</div></div>
+        <div><div class="lbl"><i class="dot" style="background:#F78C6B"></i>Expected revenue</div><div class="big">$247,290</div><div class="note">From open deals, USD</div></div>
+      </div>
+
+      <div class="grid">
+        <div class="panel c12">
+          <h2>Revenue won by month</h2>
+          <p class="sub">USD, the last 12 months including this month</p>
+          <svg id="line" role="img" aria-label="Line chart of revenue won for each of the last 12 months"></svg>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="panel c12">
+          <h2>Open pipeline by stage</h2>
+          <p class="sub">Value of open deals, USD, in stage order</p>
+          <div class="stack" id="stack" role="img" aria-label="Stacked bar of open value by stage"></div>
+          <div class="legrow" id="legend"></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="panel c7">
+          <h2>Deals won by month</h2>
+          <p class="sub">Number of deals, the last 12 months</p>
+          <svg id="bars" role="img" aria-label="Bar chart of deals won for each of the last 12 months"></svg>
+        </div>
+        <div class="panel c5">
+          <h2>Sales funnel</h2>
+          <p class="sub">Deals now at each stage or further on</p>
+          <div id="funnel"></div>
+          <p class="note">Lost deals are not counted.</p>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="panel c6">
+          <h2>Follow-ups</h2>
+          <p class="sub">Overdue, and due in the next 7 days</p>
+          <ul>
+            <li class="item"><input type="checkbox" aria-label="Mark done: Call Priya Shah about the depot quote"><div><div class="t">Call Priya Shah about the depot quote</div><div class="o">Northgate Logistics, due 19 Nov</div></div><span class="pill over">4 days overdue</span></li>
+            <li class="item"><input type="checkbox" aria-label="Mark done: Send revised menu prices"><div><div class="t">Send revised menu prices</div><div class="o">Bluepine Foods, due 21 Nov</div></div><span class="pill over">2 days overdue</span></li>
+            <li class="item"><input type="checkbox" aria-label="Mark done: Confirm pilot dates"><div><div class="t">Confirm pilot dates</div><div class="o">Summit Freight, due 22 Nov</div></div><span class="pill over">1 day overdue</span></li>
+            <li class="item"><input type="checkbox" aria-label="Mark done: Demo for facilities team"><div><div class="t">Demo for facilities team</div><div class="o">Kestrel Dental, due 24 Nov</div></div><span class="pill soon">Due in 1 day</span></li>
+            <li class="item"><input type="checkbox" aria-label="Mark done: Email contract draft"><div><div class="t">Email contract draft</div><div class="o">Marlow Print Co, due 25 Nov</div></div><span class="pill soon">Due in 2 days</span></li>
+            <li class="item"><input type="checkbox" aria-label="Mark done: Call Owen Reyes on renewal"><div><div class="t">Call Owen Reyes on renewal</div><div class="o">Tern Software, due 26 Nov</div></div><span class="pill soon">Due in 3 days</span></li>
+          </ul>
+        </div>
+        <div class="panel c6">
+          <h2>Recent activity</h2>
+          <p class="sub">The 10 newest activities and stage changes</p>
+          <ul>
+            <li class="ev"><span class="time">23 Nov 09:40</span><i></i><div><div class="t">Call logged</div><div class="o">Ridgeway Builders</div></div></li>
+            <li class="ev"><span class="time">22 Nov 16:15</span><i></i><div><div class="t">Moved from Proposal to Negotiation</div><div class="o">Bluepine menu rollout</div></div></li>
+            <li class="ev"><span class="time">22 Nov 11:02</span><i></i><div><div class="t">Email sent</div><div class="o">Tern Software</div></div></li>
+            <li class="ev"><span class="time">21 Nov 14:30</span><i></i><div><div class="t">Note added</div><div class="o">Oakhurst Clinic</div></div></li>
+            <li class="ev"><span class="time">20 Nov 09:05</span><i></i><div><div class="t">Call logged</div><div class="o">Kestrel Dental</div></div></li>
+            <li class="ev"><span class="time">19 Nov 15:40</span><i></i><div><div class="t">Moved from Negotiation to Won</div><div class="o">Ridgeway phase one</div></div></li>
+            <li class="ev"><span class="time">19 Nov 10:10</span><i></i><div><div class="t">Moved from Qualified to Proposal</div><div class="o">Marlow Print Co</div></div></li>
+            <li class="ev"><span class="time">18 Nov 12:10</span><i></i><div><div class="t">Call logged</div><div class="o">Northgate Logistics</div></div></li>
+            <li class="ev"><span class="time">17 Nov 16:55</span><i></i><div><div class="t">Moved from Qualified to Lost</div><div class="o">Ironside Fabrication</div></div></li>
+            <li class="ev"><span class="time">17 Nov 09:20</span><i></i><div><div class="t">Moved from New to Qualified</div><div class="o">Quayside Marine</div></div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-pipeline" class="view" aria-labelledby="h-pipe" hidden>
+      <header>
+        <h1 id="h-pipe">Pipeline</h1>
+      </header>
+      <div class="panel totals" aria-label="Open deals totals">
+        <div><div class="lbl">Open deals</div><div class="big">22</div></div>
+        <div><div class="lbl">Open value, USD</div><div class="big">$550,200</div></div>
+        <div><div class="lbl">Expected revenue, USD</div><div class="big">$247,290</div></div>
+      </div>
+      <div class="lanes" id="lanes"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const fmt = n => '$' + n.toLocaleString('en-US');
+
+// Sample figures, the same across all four mockups.
+const months = ['Dec 25','Jan 26','Feb 26','Mar 26','Apr 26','May 26','Jun 26','Jul 26','Aug 26','Sep 26','Oct 26','Nov 26'];
+const revenue = [18200,41600,63900,47300,72400,39800,81500,44600,68700,52100,79400,96500];
+const wonCount = [1,2,3,2,3,2,3,2,3,2,3,4];
+
+// color: chart fill. bg and fg: pill fill and text.
+const stages = [
+  {name:'New', n:8, value:94400, exp:9440, color:'#06D6A0', bg:'#06D6A0', fg:'#073B4C'},
+  {name:'Qualified', n:6, value:117000, exp:29250, color:'#FFC145', bg:'#FFC145', fg:'#073B4C'},
+  {name:'Proposal', n:5, value:182000, exp:91000, color:'#F78C6B', bg:'#F78C6B', fg:'#073B4C'},
+  {name:'Negotiation', n:3, value:156800, exp:117600, color:'#118AB2', bg:'#0E7090', fg:'#FFFFFF'}
+];
+const funnel = [['New',52,'#06D6A0'],['Qualified',44,'#FFC145'],['Proposal',38,'#F78C6B'],['Negotiation',33,'#118AB2'],['Won',30,'#073B4C']];
+
+function lineChart(svg, labels, values){
+  const W=1000, H=330, L=70, R=40, T=20, B=40, max=100000, step=25000;
+  const x = i => L + i*(W-L-R)/(values.length-1);
+  const y = v => T + (H-T-B)*(1-v/max);
+  let s = '';
+  for (let v=0; v<=max; v+=step){
+    s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#CDD8DB" stroke-width="1"/>`;
+    s += `<text class="axis" x="${L-12}" y="${y(v)+4}" text-anchor="end">$${v/1000}k</text>`;
+  }
+  labels.forEach((m,i) => s += `<text class="axis" x="${x(i)}" y="${H-12}" text-anchor="middle">${m}</text>`);
+  s += `<polyline fill="none" stroke="#06D6A0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" points="${values.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+  values.forEach((v,i) => s += `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="#FFFFFF" stroke="#06D6A0" stroke-width="3"/>`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+}
+
+function barChart(svg, labels, values){
+  const W=640, H=300, L=40, R=12, T=28, B=40, max=4, bw=30, slot=(W-L-R)/labels.length;
+  const y = v => T + (H-T-B)*(1-v/max);
+  let s = '';
+  for (let v=0; v<=max; v++){
+    s += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#CDD8DB" stroke-width="1"/>`;
+    s += `<text class="axis" x="${L-10}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  }
+  labels.forEach((m,i) => {
+    const cx = L + slot*i + slot/2, top = y(values[i]);
+    s += `<rect x="${cx-bw/2}" y="${top}" width="${bw}" height="${y(0)-top}" rx="6" fill="#118AB2"/>`;
+    s += `<text class="axis" x="${cx}" y="${top-8}" text-anchor="middle">${values[i]}</text>`;
+    s += `<text class="axis" x="${cx}" y="${H-12}" text-anchor="middle">${m.slice(0,3)}</text>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+}
+
+document.getElementById('stack').innerHTML = stages.map(s => `<span title="${s.name}" style="flex:${s.value};background:${s.color}"></span>`).join('');
+document.getElementById('legend').innerHTML = stages.map(s => `<div><i class="dot" style="background:${s.color}"></i><span class="nm">${s.name}</span><span class="v">${fmt(s.value)}, ${s.n} deals</span></div>`).join('');
+document.getElementById('funnel').innerHTML = funnel.map(([name,n,c]) => `<div class="fun"><span>${name}</span><div class="area"><div class="bar" style="width:${n/52*100}%;background:${c}"></div></div><span class="mono">${n}</span></div>`).join('');
+lineChart(document.getElementById('line'), months, revenue);
+barChart(document.getElementById('bars'), months, wonCount);
+
+const card = c => `<article class="card"><a href="#pipeline">${c.t}</a><div class="org">${c.o}</div><div class="val"><b>${fmt(c.v)}</b><span class="prob">${c.p}%</span></div><div class="when">${c.d}</div>${c.late ? `<div class="late">Late, ${c.late} days</div>` : ''}</article>`;
+const lane = s => `<section class="lane" aria-labelledby="lane-${s.name}">
+  <div class="lane-h"><span class="pill-stage" id="lane-${s.name}" style="background:${s.bg};color:${s.fg}">${s.name}</span><span class="cnt mono">${s.n}</span></div>
+  <div class="lane-v">${fmt(s.value)}</div>
+  <div class="lane-e">Expected ${fmt(s.exp)}</div>
+  <button class="add" type="button" aria-label="Add deal to ${s.name}">+ Add deal</button>
+  ${s.cards.map(card).join('')}
+  ${s.n > s.cards.length ? `<p class="more">${s.n - s.cards.length} more deals</p>` : ''}
+</section>`;
+
+const c = (t,o,v,p,d,late) => ({t,o,v,p,d,late});
+const board = [
+  {...stages[0], cards:[
+    c('Ridgeway site survey','Ridgeway Builders',12400,10,'12 Dec 2026'),
+    c('Oakhurst intake system','Oakhurst Clinic',8900,10,'30 Dec 2026'),
+    c('Kestrel rollout pilot','Kestrel Dental',14200,10,'18 Dec 2026'),
+    c('Tern analytics add-on','Tern Software',9700,10,'22 Jan 2027')]},
+  {...stages[1], cards:[
+    c('Quayside fleet tracking','Quayside Marine',31500,25,'14 Nov 2026',9),
+    c('Alder & Vine brand refresh','Alder & Vine Studio',18200,25,'11 Dec 2026'),
+    c('Northgate depot software','Northgate Logistics',27300,25,'8 Jan 2027'),
+    c('Kestrel training pack','Kestrel Dental',9000,25,'29 Jan 2027')]},
+  {...stages[2], cards:[
+    c('Summit pilot renewal','Summit Freight',64000,50,'2 Nov 2026',21),
+    c('Marlow print contract','Marlow Print Co',48000,50,'18 Nov 2026',5),
+    c('Bluepine catering POS','Bluepine Foods',36000,50,'15 Jan 2027')]},
+  {...stages[3], cards:[
+    c('Bluepine menu rollout','Bluepine Foods',52000,75,'20 Nov 2026',3),
+    c('Tern annual licence','Tern Software',61800,75,'4 Dec 2026'),
+    c('Alder & Vine retainer','Alder & Vine Studio',43000,75,'15 Dec 2026')]},
+  {name:'Won', n:30, value:706000, exp:706000, bg:'#073B4C', fg:'#FFFFFF', cards:[
+    c('Alder & Vine launch','Alder & Vine Studio',38000,100,'14 Nov 2026'),
+    c('Ridgeway phase one','Ridgeway Builders',27500,100,'19 Nov 2026'),
+    c('Oakhurst pilot','Oakhurst Clinic',22000,100,'3 Nov 2026')]},
+  {name:'Lost', n:8, value:96400, exp:0, bg:'#CDD8DB', fg:'#073B4C', cards:[
+    c('Ironside Fabrication','Ironside Fabrication',22000,0,'17 Nov 2026'),
+    c('Quill Legal','Quill & Co Legal',16500,0,'9 Nov 2026'),
+    c('Harbor Kitchen fit-out','Harbor Kitchen',19000,0,'28 Oct 2026')]}
+];
+document.getElementById('lanes').innerHTML = board.map(lane).join('');
+
+function route(){
+  const pipe = location.hash === '#pipeline';
+  document.getElementById('view-dashboard').hidden = pipe;
+  document.getElementById('view-pipeline').hidden = !pipe;
+  document.querySelectorAll('.nav a').forEach(a => {
+    if (a.getAttribute('href') === (pipe ? '#pipeline' : '#dashboard')) a.setAttribute('aria-current','page');
+    else a.removeAttribute('aria-current');
+  });
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # MVP spec: Accountable
 
-Status: draft for review
+Status: draft for review. The dashboard and pipeline follow mockup option D, chosen by the user (see section 5, item 19).
 Date: 23 Nov 2026
 Sources: [intent.md](intent.md) (agreed on the `mvp` branch), [TECH_STACK.md](TECH_STACK.md), and the brand skill in `.claude/skills/brand/SKILL.md`.
 
@@ -142,7 +142,7 @@ Each follow-up has a Mark done checkbox. Marking it done removes it from the Das
 
 **R17. Dashboard.** The Dashboard shows:
 
-- Four figure tiles: revenue won in the last 12 months, deals won in the last 12 months, open pipeline (value and count of open deals), and expected revenue from open deals.
+- Four figures in one panel: revenue won in the last 12 months, deals won in the last 12 months, open pipeline (value and count of open deals), and expected revenue from open deals.
 - A line chart of revenue won for each of the last 12 months, including the current month. A month with no wins shows zero.
 - A bar chart of deals won for each of the same 12 months.
 - A pipeline visual: the value of open deals by stage (New to Negotiation) as one stacked bar, with the value and count for each stage.
@@ -160,7 +160,7 @@ The backend works out every figure from the data, so the figures always match th
 
 ### Look and feel
 
-**R20. Brand and layout.** The app follows the brand skill for fonts, colours, surfaces and tone. Where brand guidance and general design advice differ, the brand wins. The MVP is light mode only. The layout works at 1280 px wide and wider. The Dashboard is visually strong: the tiles, the two charts, the pipeline visual and the funnel.
+**R20. Brand and layout.** The app follows the brand skill for fonts, colours, surfaces and tone. Where brand guidance and general design advice differ, the brand wins. The MVP is light mode only. The layout works at 1280 px wide and wider. The Dashboard is visually strong: the figures, the two charts, the pipeline visual and the funnel.
 
 **R21. Keyboard and labels.** Every action works from the keyboard. That covers sorting, searching, filtering, adding, editing, deleting, logging an activity, marking a follow-up done and moving a card (R15).
 
@@ -347,10 +347,11 @@ Every page has the same frame. A white sidebar panel holds the Accountable wordm
 **Dashboard**
 
 - Heading "Dashboard", with the accent line "How sales are going" in Instrument Serif.
-- Row 1: four figure tiles. Each has a small colour dot, a label, a large figure in JetBrains Mono and a line of context, such as "Last 12 months" or "12 open deals".
-- Row 2: the revenue line chart (8 of 12 columns) and the pipeline visual (4 of 12).
-- Row 3: the deals-won bar chart (6 of 12) and the funnel (6 of 12).
-- Row 4: the follow-ups panel (6 of 12) and the recent activity list (6 of 12).
+- Row 1: one white panel with four figures side by side. Each has a small colour dot, a label, a large figure in JetBrains Mono and a line of context, such as "Last 12 months" or "22 open deals".
+- Row 2: the revenue line chart, full width.
+- Row 3: the pipeline visual, full width. One stacked bar in stage order, with a tile under it for each stage that gives its name, value and count.
+- Row 4: the deals-won bar chart (7 of 12 columns) and the funnel (5 of 12).
+- Row 5: the follow-ups panel and the recent activity list, half width each.
 
 **Organizations**: search, Add organization and the table (R7). The detail page has the name as heading, the fields, Edit and Delete, and two lists: Contacts and Deals. Each row links to its page.
 
@@ -358,7 +359,7 @@ Every page has the same frame. A white sidebar panel holds the Accountable wordm
 
 **Deals**: search, the stage filter, Add deal and the table. The detail page has the name as heading, a stage label, the Late marker if late, the fields with links to the organization and the main contact, the Timeline with a Log activity button, and Edit and Delete.
 
-**Pipeline**: heading "Pipeline", with the open totals in the board header. Six columns. Each column header has a colour dot, the stage name, the deal count, the value and the expected revenue. Under the header is an Add deal button, then the cards. A card shows the deal name (a link), the organization, the value, the probability, the close date and the Late marker if late.
+**Pipeline**: heading "Pipeline", then a panel with the open totals (open deals, open value and expected revenue). Six lanes, one per stage, sit on the page background. Each lane header is a pill in the stage colour with the stage name and the deal count. Under it are the lane's value and expected revenue, then an Add deal button, then the cards. A card is white and shows the deal name (a link), the organization, the value, the probability, the close date and the Late marker if late.
 
 **Dialogs**: the add and edit forms, the activity form and the delete confirmation. Each opens over the page, traps focus and closes with Escape.
 
@@ -411,8 +412,8 @@ Rules that follow from these values:
 
 - Revenue line: Sea Green line, 3 px, with a point for each month.
 - Deals-won bars: Cerulean.
-- Pipeline visual: one stacked bar in stage order (Sea Green, Marigold, Coral, Cerulean), with a legend that gives the value and count of each stage.
-- Funnel: five horizontal bars, New to Won, in the stage colours. Counts sit at the right in JetBrains Mono.
+- Pipeline visual: one stacked bar in stage order (Sea Green, Marigold, Coral, Cerulean), with a tile under it for each stage that gives its name, value and count.
+- Funnel: five horizontal bars, New to Won, centred on one axis, in the stage colours. Counts sit at the right in JetBrains Mono.
 - Gridlines in Sea Mist. Axis labels in Midnight, JetBrains Mono, 12 px.
 
 **Tone**
@@ -541,6 +542,7 @@ The intent leaves these open. Each can be changed before the build starts.
 16. **Accessibility beyond the intent.** The intent asks for keyboard use and labels. This spec also asks for visible focus, announced errors, and automated axe checks.
 17. **Money shows the dollar sign on every amount.** Headings and chart titles that show amounts also say USD (R24).
 18. **Darker text variants.** The colour table in 4.8 adds darker variants of Cerulean and Raspberry, and ink variants of Sea Green, Marigold and Coral, so small text passes contrast checks.
+19. **Dashboard and pipeline design.** The user chose mockup option D (`docs/mockups/option-d.html`) from the four mockups in `docs/mockups/`. Its layout is used in 4.7 and 4.8. Options A to C stay in the repo for reference.
 
 ## 6. Traceability
 
