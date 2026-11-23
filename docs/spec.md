@@ -212,23 +212,30 @@ package.json              npm scripts; workspace: frontend
 pyproject.toml, uv.lock   Python project at the repo root (TECH_STACK.md)
 frontend/                 React app
   src/
-    routes/               one file per page
-    components/           shared pieces: table, dialog, pills, timeline, board
-    api/                  calls to /api and query keys
-    lib/                  formatting and pure helpers: money, dates, board moves
+    App.tsx               routes, one table of paths
+    main.tsx              entry point: query client and styles
+    api.ts                calls to /api and query keys
+    format.ts             money, dates and timeline labels (R24)
+    board.ts              pipeline moves and totals (4.9)
     styles/               colour tokens, fonts and global styles
+    ui/                   shared pieces: app shell, table, dialog, pills, timeline, activity form
+    pages/                one file per section: list, detail view and record form
   vite.config.ts          dev server; forwards /api to the backend
 backend/
   app/
-    main.py               FastAPI app and startup
-    config.py             database path, from an environment variable
-    db.py                 SQLAlchemy Core table definitions and engine
-    rules.py              pure rules (4.4)
-    schemas.py            request and response models
-    routers/              one file per resource
-    services/             reads and writes; one transaction per request
-    seed.py               sample data and reset, as a command
-  tests/                  pytest
+    main.py               FastAPI app, startup, mounts the CRM routes
+    db.py                 database path from an environment variable, engine, table creation
+    crm/                  the sales CRM. Later areas sit beside it.
+      tables.py           the six CRM tables (4.3)
+      rules.py            pure rules (4.4)
+      schemas.py          request and response models (4.6)
+      records.py          organizations, contacts and deals: reads, writes, delete clean-up, deal stage rules
+      activities.py       activities, timelines and stage change entries
+      pipeline.py         board, moves, adding a deal to a column
+      dashboard.py        dashboard figures
+      routes.py           every CRM endpoint (4.5), thin; the get_today dependency
+      seed.py             sample data and reset, as a command
+  tests/                  pytest, grouped by area (4.13)
 e2e/
   playwright.config.ts
   tests/                  end-to-end tests
@@ -245,13 +252,13 @@ Browser (Google Chrome)
   React app, served by Vite at http://localhost:5173
       | JSON over HTTP at /api (Vite forwards /api to the backend)
   FastAPI at http://127.0.0.1:8000
-      | routers, then services, then SQLAlchemy Core
+      | routes, then domain modules, then SQLAlchemy Core
   SQLite file at data/accountable.db
 ```
 
 - The backend listens on 127.0.0.1 only. Nothing else on the network can reach it.
 - Each request that writes runs in one transaction. A pipeline move, a deal save that changes the stage, or a delete that clears links either finishes completely or changes nothing.
-- The rules in 4.4 are pure functions in `rules.py`. Services call them, and the tests call them directly.
+- The rules in 4.4 are pure functions in `crm/rules.py`. The domain modules call them, and the tests call them directly.
 
 ### 4.3 Data model
 
@@ -271,13 +278,13 @@ Money is stored as whole cents. Timestamps are stored in UTC. Close dates and fo
 
 Notes:
 
-- The links are declared as foreign keys in the table definitions. The clean-up on delete is done by the services in code (R8), not by database cascade rules. All SQL then goes through SQLAlchemy Core, and the code needs no raw SQL.
+- The links are declared as foreign keys in the table definitions. The clean-up on delete is done by the domain modules in code (R8), not by database cascade rules. All SQL then goes through SQLAlchemy Core, and the code needs no raw SQL.
 - Indexes: deals (stage, position), deals (close_date), activities (contact_id), activities (deal_id), activities (follow_up_date), stage_changes (deal_id).
 - There is no users table. Sign-in is for a later intent.
 
 ### 4.4 Rules
 
-All rules are pure functions in `rules.py`, with their own tests:
+All rules are pure functions in `crm/rules.py`, with their own tests:
 
 - `usual_probability(stage)`: the values in R13.
 - `expected_revenue_cents(value_cents, probability)`: value times probability, rounded half up to the cent.
@@ -444,18 +451,18 @@ Data handling:
 
 - Each read is a TanStack Query call to `/api`. The search, filter and sort settings are part of the query key, so each table keeps its own state.
 - After a write, the app refreshes every query that the write could change: lists, detail pages, the pipeline, the dashboard and the timelines. With at most 1,000 contacts, a full refresh is fast enough.
-- The pipeline is the exception to waiting for the server. A card move changes the board at once. `lib/board.ts` computes the new board, then the move is sent, and the server's board replaces the local one. If the server refuses the move, the board returns to its earlier state and a message says the move did not save.
+- The pipeline is the exception to waiting for the server. A card move changes the board at once. `board.ts` computes the new board, then the move is sent, and the server's board replaces the local one. If the server refuses the move, the board returns to its earlier state and a message says the move did not save.
 - Forms are plain controlled inputs. No form library is used.
 
-Components: AppShell, DataTable, SearchBox, FilterTabs, Dialog (wraps `<dialog>`), ConfirmDialog, RecordForm (one per record type), ActivityForm, Timeline, StagePill, StatusPill, LatePill, Panel, StatTile, chart wrappers, Board, BoardColumn, DealCard.
+Shared pieces live in `ui/`: AppShell; Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; and ActivityForm, which the contact and deal pages both use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes, and charts use Recharts directly.
 
 ### 4.10 Backend structure
 
-- Routers are thin. They read the request, call a service and return the response.
-- Services hold the reads and writes, using SQLAlchemy Core. Each write is one transaction.
+- `crm/routes.py` is thin. It reads the request, calls a function in `records.py`, `activities.py`, `pipeline.py` or `dashboard.py`, and returns the response.
+- The domain modules hold the reads and writes, using SQLAlchemy Core. Each write is one transaction.
 - Startup (`main.py`) creates any missing tables. Then, if `app_state` has no `sample_data_loaded` flag, it loads the sample data and sets the flag.
-- The database path is the value of `ACCOUNTABLE_DB_PATH` if set, or `data/accountable.db` at the repo root. Tests and end-to-end runs set their own path.
-- The services ask one function for today's date. Tests replace it with a fixed date.
+- The database path is the value of `ACCOUNTABLE_DB_PATH` if set, or `data/accountable.db` at the repo root. Tests and end-to-end runs set their own path. `db.py` reads it.
+- Routes get today's date from a FastAPI dependency, `get_today`. Tests replace it with a fixed date through `app.dependency_overrides`. The domain functions take the date as an argument.
 
 Clean-up on delete (R8), done in the same transaction as the delete:
 
@@ -512,7 +519,7 @@ Prerequisites: Node.js 24 or later (26 is the current LTS), uv, and Google Chrom
 | Layer | Tool | What it covers |
 |---|---|---|
 | Rules | pytest | Probability rule, expected revenue rounding, late deals, funnel counts, the 12-month window, follow-up windows, timeline order |
-| API and services | pytest with a temporary database | Every endpoint. Validation. Delete clean-up (R8). Pipeline moves and positions. Stage change entries. Customer promotion. Dashboard figures with a fixed date. Startup does not reload sample data after deletes. Reset. Sample data contents. Restart keeps data (a test starts a second app instance on the same file). No raw SQL: a test searches the backend source for `text(` and for string-based `execute` calls. |
+| API and domain modules | pytest with a temporary database | Every endpoint. Validation. Delete clean-up (R8). Pipeline moves and positions. Stage change entries. Customer promotion. Dashboard figures with a fixed date. Startup does not reload sample data after deletes. Reset. Sample data contents. Restart keeps data (a test starts a second app instance on the same file). No raw SQL: a test searches the backend source for `text(` and for string-based `execute` calls. |
 | Frontend logic | Vitest | Money and date formatting, board moves and totals, timeline labels |
 | Components | Vitest and Testing Library | Headings set `aria-sort`. Forms show errors beside fields. The confirmation shows the impact text and focuses Cancel. |
 | End to end | Playwright Test in `e2e/`, with installed Chrome | The journeys in section 6. A console error fails the test. Requests go only to localhost. Main content of each screen is visible within one second. An axe scan of each page finds no serious or critical violations. No sideways scrolling at 1280 px. A keyboard-only pass. |
@@ -537,12 +544,13 @@ The intent leaves these open. Each can be changed before the build starts.
 11. **Sample data dates are relative** to the day the data loads.
 12. **Reset asks for confirmation.** `--yes` skips the question.
 13. **Development mode serves the app.** Vite (port 5173) serves the frontend and FastAPI (port 8000) serves the backend. The MVP needs no production build.
-14. **No database cascades.** Clean-up on delete happens in the services (4.10). The code needs no SQL text.
+14. **No database cascades.** Clean-up on delete happens in the domain modules (4.10). The code needs no SQL text.
 15. **Defaults.** A new contact is a lead. A new deal's close date is 30 days from today. A deal added from the Deals page starts at New.
 16. **Accessibility beyond the intent.** The intent asks for keyboard use and labels. This spec also asks for visible focus, announced errors, and automated axe checks.
 17. **Money shows the dollar sign on every amount.** Headings and chart titles that show amounts also say USD (R24).
 18. **Darker text variants.** The colour table in 4.8 adds darker variants of Cerulean and Raspberry, and ink variants of Sea Green, Marigold and Coral, so small text passes contrast checks.
 19. **Dashboard and pipeline design.** The user chose mockup option D (`docs/mockups/option-d.html`) from the four mockups in `docs/mockups/`. Its layout is used in 4.7 and 4.8. Options A to C stay in the repo for reference.
+20. **Package layout.** The backend has one package for the CRM, `backend/app/crm/`, so a later area such as ERP can sit beside it. The backend has two layers: thin routes, and domain modules that hold the reads and writes. There is no repository layer, no generic CRUD base and no dependency container. The frontend keeps shared pieces in `ui/` and each section's page, forms and detail views in `pages/`. A shared helper is extracted only when a third case needs it.
 
 ## 6. Traceability
 
