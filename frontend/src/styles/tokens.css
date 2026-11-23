@@ -1,0 +1,40 @@
+/* Colour tokens, light mode (spec 4.8). The brand skill gives the first set; the darker and ink
+   variants are there so small text passes contrast checks. */
+:root {
+  --page: #f0f4f5;
+  --panel: #ffffff;
+  --midnight: #073b4c;
+  --ink: var(--midnight);
+  --ink-2: #3d5e68; /* secondary text, 6.9:1 on white */
+  --sea-green: #06d6a0;
+  --sea-green-ink: #05805f;
+  --marigold: #ffc145;
+  --marigold-ink: #8a5d00;
+  --coral: #f78c6b;
+  --coral-ink: #a34a24;
+  --cerulean: #118ab2;
+  --cerulean-dark: #0e7090;
+  --raspberry: #ef476f;
+  --raspberry-dark: #b3173f;
+  --raspberry-tint: #fbe3ea;
+  --sea-mist: #cdd8db;
+  --mist-tint: #e6eef0;
+  --white: #ffffff;
+
+  /* Stage colours: the same wherever a stage appears (decision 8). */
+  --stage-new: var(--sea-green);
+  --stage-qualified: var(--marigold);
+  --stage-proposal: var(--coral);
+  --stage-negotiation: var(--cerulean);
+  --stage-won: var(--midnight);
+  --stage-lost: var(--sea-mist);
+
+  --radius-panel: 16px;
+  --radius-card: 14px;
+  --radius-pill: 999px;
+  --focus-ring: 3px solid var(--cerulean);
+
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}

@@ -1,0 +1,93 @@
+// The frame of every page (spec 4.7): the sidebar with the wordmark and the five sections, and the
+// main area. Page gives each page its one main heading and its browser tab title (R2).
+
+import { useEffect, type ReactNode } from 'react';
+import { Link, NavLink, Outlet } from 'react-router';
+
+const SECTIONS = [
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/organizations', label: 'Organizations' },
+  { to: '/contacts', label: 'Contacts' },
+  { to: '/deals', label: 'Deals' },
+  { to: '/pipeline', label: 'Pipeline' },
+];
+
+export function AppShell() {
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to main content
+      </a>
+      <div className="app">
+        <aside className="side">
+          <NavLink to="/dashboard" className="wordmark" aria-label="Accountable, go to the Dashboard">
+            Accountable
+          </NavLink>
+          <nav className="nav" aria-label="Sections">
+            {SECTIONS.map((section) => (
+              <NavLink key={section.to} to={section.to}>
+                {section.label}
+              </NavLink>
+            ))}
+          </nav>
+        </aside>
+        <main id="main" className="content" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
+    </>
+  );
+}
+
+interface PageProps {
+  title: string;
+  /** Text above the heading, such as a link back to the list. */
+  eyebrow?: ReactNode;
+  /** The Dashboard's accent line in Instrument Serif. */
+  accent?: string;
+  actions?: ReactNode;
+  /** Pills under the heading, such as the stage and Late markers. */
+  pills?: ReactNode;
+  children: ReactNode;
+}
+
+export function Page({ title, eyebrow, accent, actions, pills, children }: PageProps) {
+  useEffect(() => {
+    document.title = `${title} · Accountable`;
+  }, [title]);
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+          <h1>{title}</h1>
+          {accent && <p className="accent">{accent}</p>}
+          {pills && <div className="head-pills">{pills}</div>}
+        </div>
+        {actions && <div className="head-actions">{actions}</div>}
+      </header>
+      {children}
+    </>
+  );
+}
+
+/** A short message while data loads, or when it could not load. */
+export function Status({ loading, error }: { loading: boolean; error: unknown }) {
+  if (loading) return <p className="empty">Loading…</p>;
+  if (error) return <p className="empty" role="alert">This did not load. Refresh the page to try again.</p>;
+  return null;
+}
+
+/** The page for a record that does not exist, with a link back to its list. */
+export function MissingRecord({ title, back, backLabel }: { title: string; back: string; backLabel: string }) {
+  return (
+    <Page title={title}>
+      <div className="panel not-found">
+        <p>It may have been deleted.</p>
+        <Link className="btn btn-secondary" to={back}>
+          Back to {backLabel}
+        </Link>
+      </div>
+    </Page>
+  );
+}

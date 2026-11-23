@@ -290,7 +290,7 @@ All rules are pure functions in `crm/rules.py`, with their own tests:
 - `expected_revenue_cents(value_cents, probability)`: value times probability, rounded half up to the cent.
 - `is_open(stage)`: true for New, Qualified, Proposal and Negotiation.
 - `is_late(stage, close_date, today)`: true when the deal is open and the close date is before today. Days late is today minus the close date.
-- `probability_after_stage_change(stored, requested, new_stage)`: returns the requested probability if one is sent with the change, otherwise the usual probability for `new_stage`.
+- `probability_after_stage_change(requested, new_stage)`: returns the requested probability if one is sent with the change, otherwise the usual probability for `new_stage`. (The stored probability is not an input: a stage change always replaces it.)
 - `follow_up_bucket(due, today)`: returns overdue, coming_up or later (R10).
 - `last_twelve_months(today)`: the 12 calendar months, oldest first, ending with the current month (R17).
 - `funnel_counts(stage_counts)`: the cumulative counts in R17.
@@ -522,7 +522,7 @@ Prerequisites: Node.js 24 or later (26 is the current LTS), uv, and Google Chrom
 | API and domain modules | pytest with a temporary database | Every endpoint. Validation. Delete clean-up (R8). Pipeline moves and positions. Stage change entries. Customer promotion. Dashboard figures with a fixed date. Startup does not reload sample data after deletes. Reset. Sample data contents. Restart keeps data (a test starts a second app instance on the same file). No raw SQL: a test searches the backend source for `text(` and for string-based `execute` calls. |
 | Frontend logic | Vitest | Money and date formatting, board moves and totals, timeline labels |
 | Components | Vitest and Testing Library | Headings set `aria-sort`. Forms show errors beside fields. The confirmation shows the impact text and focuses Cancel. |
-| End to end | Playwright Test in `e2e/`, with installed Chrome | The journeys in section 6. A console error fails the test. Requests go only to localhost. Main content of each screen is visible within one second. An axe scan of each page finds no serious or critical violations. No sideways scrolling at 1280 px. A keyboard-only pass. |
+| End to end | Playwright Test in `e2e/`, with installed Chrome | The journeys in section 4.3 of [plan.md](plan.md), which cover the success criteria in section 6. A console error fails the test. Requests go only to localhost. Main content of each screen is visible within one second. An axe scan of each page finds no serious or critical violations. No sideways scrolling at 1280 px. A keyboard-only pass. |
 | Manual | Checklist in section 7 | Mac, Linux and Windows, in Chrome (criterion 8) |
 
 The end-to-end run starts its own backend and frontend. It sets `ACCOUNTABLE_DB_PATH` to `e2e/.tmp/test.db`, rebuilds that database with the sample data, and then runs. The real `data/accountable.db` is never touched.

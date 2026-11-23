@@ -1,0 +1,51 @@
+"""The database file, the engine and table creation.
+
+The path is ACCOUNTABLE_DB_PATH when it is set, otherwise data/accountable.db at the repo root.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import Engine, MetaData, create_engine
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DB_PATH = REPO_ROOT / "data" / "accountable.db"
+
+metadata = MetaData()
+
+
+def database_path() -> Path:
+    value = os.environ.get("ACCOUNTABLE_DB_PATH")
+    path = Path(value) if value else DEFAULT_DB_PATH
+    if not path.is_absolute():
+        # Relative paths are read from the repo root, so every command finds the same file.
+        path = (REPO_ROOT / path).resolve()
+    return path
+
+
+def make_engine(path: Path | None = None) -> Engine:
+    path = path or database_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # The links are foreign keys in the table definitions, but SQLite does not enforce them by
+    # default. The domain modules check links and clean up on delete in code (spec 4.3, 4.10).
+    return create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False, "timeout": 30})
+
+
+def create_tables(engine: Engine) -> None:
+    # Importing the tables module registers the CRM tables on the shared metadata.
+    from app.crm import tables  # noqa: F401
+
+    metadata.create_all(engine)
+
+
+def utc_timestamp(moment: datetime | None = None) -> str:
+    """A UTC timestamp as ISO 8601 text with a Z suffix, to the second. Text order is time order."""
+    moment = moment or datetime.now(UTC)
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_timestamp(value: str) -> datetime:
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)

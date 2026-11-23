@@ -9,3 +9,14 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - `docs/STATUS.md`: what's done so far
 
 Update `docs/STATUS.md` when you finish a piece of work
+
+## Tests
+
+Before you call a piece of work done, run `npm test` from the repo root. It runs Vitest, pytest and then Playwright in the installed Chrome, and fails if any test fails. Fix every failure until it passes, and report the result.
+
+To run one part while you work:
+
+- `npm run test:web`: frontend unit tests (Vitest)
+- `npm run test:api`: backend tests (pytest)
+- `npm run test:e2e`: end-to-end tests (Playwright). They start their own servers and use their own database, so `npm run dev` can stay running.
+- `npm run typecheck`: the frontend type check
