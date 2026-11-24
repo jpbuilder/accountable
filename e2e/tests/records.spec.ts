@@ -180,3 +180,21 @@ test('late deals show the Late marker in the deals table', async ({ page }) => {
   await page.goto('/deals');
   await expect(page.locator('table.data-table').getByText(/^Late, \d+ days?$/)).toHaveCount(4);
 });
+
+// Deleting from a detail page goes back to the list. The app must not ask for the deleted record
+// again on the way: the 404 would be a console error, which fails the test (criterion 8).
+for (const { path, list } of [
+  { path: '/organizations/2', list: '/organizations' },
+  { path: '/contacts/3', list: '/contacts' },
+  { path: '/deals/5', list: '/deals' },
+]) {
+  test(`deleting from its detail page goes back to the list: ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const name = (await page.getByRole('heading', { level: 1 }).textContent())!;
+    await page.getByRole('main').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('dialog', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${list}$`));
+    await expect(page.locator('table.data-table tbody tr').first()).toBeVisible();
+    expect(await rowNames(page)).not.toContain(name);
+  });
+}

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, keys, refreshAll, type Contact, type ContactImpact } from '../api';
+import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Contact, type ContactImpact } from '../api';
 import { STATUSES, STATUS_LABELS, formatDate, money, plural, type Status as ContactStatus } from '../format';
 import { MissingRecord, Page, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
@@ -57,7 +57,7 @@ function useDeleteContact(onDone?: () => void) {
       onConfirm: async () => {
         await api.deleteContact(contact.id);
         onDone?.();
-        await refreshAll(queryClient);
+        await refreshAfterDelete(queryClient, [keys.contact(contact.id), keys.contactTimeline(contact.id)]);
       },
     });
   }

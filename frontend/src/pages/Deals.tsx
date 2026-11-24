@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, keys, refreshAll, type Deal, type DealImpact } from '../api';
+import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Deal, type DealImpact } from '../api';
 import {
   STAGES,
   STAGE_LABELS,
@@ -89,7 +89,7 @@ function useDeleteDeal(onDone?: () => void) {
       onConfirm: async () => {
         await api.deleteDeal(deal.id);
         onDone?.();
-        await refreshAll(queryClient);
+        await refreshAfterDelete(queryClient, [keys.deal(deal.id), keys.dealTimeline(deal.id)]);
       },
     });
   }

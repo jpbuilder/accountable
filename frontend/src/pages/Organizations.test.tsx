@@ -1,8 +1,8 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithProviders, stubFetch } from '../test/render';
-import { OrganizationForm } from './Organizations';
+import { deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
+import { OrganizationDetailPage, OrganizationForm } from './Organizations';
 
 describe('OrganizationForm', () => {
   it('shows the error beside the field and announces it', async () => {
@@ -61,5 +61,32 @@ describe('OrganizationForm', () => {
     await user.type(screen.getByLabelText('Name'), 'Tern');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByLabelText('Website')).toHaveAccessibleDescription('Use 200 characters or fewer.'));
+  });
+});
+
+describe('OrganizationDetailPage', () => {
+  it('deleting the organization goes back to the list', async () => {
+  // The page goes back to the list without asking for the deleted record again: that would be a
+  // 404, which the browser logs as a console error (criterion 8).
+    const after = await deleteFromDetailPage({
+      page: <OrganizationDetailPage />,
+      list: '/organizations',
+      id: 2,
+      detail: {
+        id: 2,
+        name: 'Northgate Logistics',
+        website: '',
+        industry: '',
+        notes: '',
+        contacts_count: 0,
+        deals_count: 0,
+        created_at: '',
+        updated_at: '',
+        contacts: [],
+        deals: [],
+      },
+      impact: { contacts: 0, deals: 0 },
+    });
+    expect(after.filter((call) => call.path.startsWith('/organizations/2'))).toEqual([]);
   });
 });

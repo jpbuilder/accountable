@@ -1,7 +1,7 @@
 // Calls to /api and the query keys (spec 4.5, 4.9).
 // Amounts are in cents, dates are YYYY-MM-DD and timestamps are UTC with a Z suffix.
 
-import type { QueryClient } from '@tanstack/react-query';
+import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { ActivityType, Stage, Status } from './format';
 
 export type Order = 'asc' | 'desc';
@@ -259,4 +259,18 @@ export const keys = {
  */
 export function refreshAll(client: QueryClient): Promise<void> {
   return client.invalidateQueries();
+}
+
+/**
+ * After a delete, refresh everything except the deleted record's own queries (`gone`). Its detail
+ * page can still be on screen while the app moves to the list, and asking for the record again
+ * would only get a 404, which the browser logs as a console error. Those queries are marked stale
+ * without fetching, so a later visit asks the server again and shows "not found".
+ */
+export async function refreshAfterDelete(client: QueryClient, gone: readonly QueryKey[]): Promise<void> {
+  const hashes = new Set(gone.map((key) => hashKey(key)));
+  await Promise.all([
+    client.invalidateQueries({ predicate: (query) => hashes.has(query.queryHash), refetchType: 'none' }),
+    client.invalidateQueries({ predicate: (query) => !hashes.has(query.queryHash) }),
+  ]);
 }

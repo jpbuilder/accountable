@@ -1,8 +1,8 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithProviders, stubFetch } from '../test/render';
-import { ContactForm } from './Contacts';
+import { deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
+import { ContactDetailPage, ContactForm } from './Contacts';
 
 describe('ContactForm', () => {
   it('starts a new contact as a lead', () => {
@@ -43,5 +43,33 @@ describe('ContactForm', () => {
       organization_id: 4,
       status: 'lead',
     });
+  });
+});
+
+describe('ContactDetailPage', () => {
+  it('deleting the contact goes back to the list', async () => {
+  // The page goes back to the list without asking for the deleted record again: that would be a
+  // 404, which the browser logs as a console error (criterion 8).
+    const after = await deleteFromDetailPage({
+      page: <ContactDetailPage />,
+      list: '/contacts',
+      id: 3,
+      detail: {
+        id: 3,
+        name: 'Priya Shah',
+        email: '',
+        phone: '',
+        job_title: '',
+        organization_id: null,
+        organization_name: null,
+        status: 'lead',
+        created_at: '',
+        updated_at: '',
+        organization: null,
+        deals: [],
+      },
+      impact: { activities: 0, deals: 0 },
+    });
+    expect(after.filter((call) => call.path.startsWith('/contacts/3'))).toEqual([]);
   });
 });

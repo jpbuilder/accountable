@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Deal } from '../api';
 import { addDays, todayIso } from '../format';
-import { renderWithProviders, stubFetch } from '../test/render';
-import { DealForm } from './Deals';
+import { deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
+import { DealDetailPage, DealForm } from './Deals';
 
 const DEAL: Deal = {
   id: 3,
@@ -94,5 +94,20 @@ describe('DealForm', () => {
     expect(screen.getByRole('heading', { name: 'Add deal to Proposal' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Stage')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Probability of close, %')).toHaveValue(50);
+  });
+});
+
+describe('DealDetailPage', () => {
+  it('deleting the deal goes back to the list', async () => {
+  // The page goes back to the list without asking for the deleted record again: that would be a
+  // 404, which the browser logs as a console error (criterion 8).
+    const after = await deleteFromDetailPage({
+      page: <DealDetailPage />,
+      list: '/deals',
+      id: 5,
+      detail: { ...DEAL, id: 5, organization: null, contact: null },
+      impact: { activities: 0, stage_changes: 0 },
+    });
+    expect(after.filter((call) => call.path.startsWith('/deals/5'))).toEqual([]);
   });
 });

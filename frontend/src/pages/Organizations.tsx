@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, keys, refreshAll, type Organization, type OrganizationImpact } from '../api';
+import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Organization, type OrganizationImpact } from '../api';
 import { formatDate, money, plural } from '../format';
 import { MissingRecord, Page, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
@@ -43,7 +43,7 @@ function useDeleteOrganization(onDone?: () => void) {
       onConfirm: async () => {
         await api.deleteOrganization(organization.id);
         onDone?.();
-        await refreshAll(queryClient);
+        await refreshAfterDelete(queryClient, [keys.organization(organization.id)]);
       },
     });
   }
