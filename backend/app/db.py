@@ -6,10 +6,13 @@ The path is ACCOUNTABLE_DB_PATH when it is set, otherwise data/accountable.db at
 from __future__ import annotations
 
 import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, MetaData, create_engine
+from sqlalchemy import URL, Connection, Engine, MetaData, create_engine
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB_PATH = REPO_ROOT / "data" / "accountable.db"
@@ -31,7 +34,26 @@ def make_engine(path: Path | None = None) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
     # The links are foreign keys in the table definitions, but SQLite does not enforce them by
     # default. The domain modules check links and clean up on delete in code (spec 4.3, 4.10).
-    return create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False, "timeout": 30})
+    # URL.create keeps characters such as ? and % in the path as part of the file name.
+    url = URL.create("sqlite", database=str(path))
+    return create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
+
+
+_write_lock = threading.Lock()
+
+
+@contextmanager
+def write_transaction(engine: Engine) -> Iterator[Connection]:
+    """A write request's transaction, one at a time (spec 4.2).
+
+    pysqlite starts SQLite's transaction only at the first INSERT, UPDATE or DELETE, so the reads
+    before it, such as a column's order or a check that a contact exists, run outside it and can see
+    another request's half-done work. Writes in this process therefore take turns, so each one reads
+    and writes as a whole. The app runs as one process (4.2). Starting SQLite's transaction early
+    with BEGIN IMMEDIATE would need raw SQL (decision 14).
+    """
+    with _write_lock, engine.begin() as conn:
+        yield conn
 
 
 def create_tables(engine: Engine) -> None:

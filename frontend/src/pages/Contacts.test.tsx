@@ -73,3 +73,27 @@ describe('ContactDetailPage', () => {
     expect(after.filter((call) => call.path.startsWith('/contacts/3'))).toEqual([]);
   });
 });
+
+describe('editing a contact', () => {
+  it('sends only the fields that changed', async () => {
+    // A dialog opened on older data then cannot undo a promotion to customer made since (R14).
+    const user = userEvent.setup();
+    const calls = stubFetch({ 'GET /organizations': [], 'PATCH /contacts/3': { id: 3 } });
+    renderWithProviders(<ContactForm open contact={{
+  id: 3,
+  name: 'Priya Shah',
+  email: 'priya@northgate.example',
+  phone: '',
+  job_title: 'Operations lead',
+  organization_id: null,
+  organization_name: null,
+  status: 'lead' as const,
+  created_at: '',
+  updated_at: '',
+}} onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText('Phone'), '555 0142');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PATCH')).toBe(true));
+    expect(calls.find((call) => call.method === 'PATCH')!.body).toEqual({ phone: '555 0142' });
+  });
+});

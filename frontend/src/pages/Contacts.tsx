@@ -5,9 +5,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Contact, type ContactImpact } from '../api';
 import { STATUSES, STATUS_LABELS, formatDate, money, plural, type Status as ContactStatus } from '../format';
-import { MissingRecord, Page, Status } from '../ui/AppShell';
+import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import { Field, checkEmail, checkLength, checkName, focusFirstError, onlyErrors } from '../ui/Field';
+import { changedFields, checkEmail, checkLength, checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
 import { LatePill, StagePill, StatusPill } from '../ui/Pill';
 import { DataTable, TableLink, FilterTabs, SearchBox, useListState, type Column } from '../ui/Table';
 import { TimelinePanel } from '../ui/Timeline';
@@ -111,13 +111,13 @@ export function ContactsPage() {
 }
 
 export function ContactDetailPage() {
-  const id = Number(useParams().id);
+  const id = parseRecordId(useParams().id);
   const navigate = useNavigate();
-  const query = useQuery({ queryKey: keys.contact(id), queryFn: () => api.contact(id) });
+  const query = useQuery({ queryKey: keys.contact(id ?? 0), queryFn: () => api.contact(id!), enabled: id !== null });
   const [editing, setEditing] = useState(false);
   const remove = useDeleteContact(() => navigate('/contacts'));
 
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (id === null || (query.error instanceof ApiError && query.error.status === 404)) {
     return <MissingRecord title="Contact not found" back="/contacts" backLabel="Contacts" />;
   }
   if (!query.data) return <Status loading={query.isPending} error={query.error} />;
@@ -259,14 +259,18 @@ function ContactFields({ contact, onClose }: { contact: Contact | null; onClose:
     };
     setBusy(true);
     try {
-      if (contact) await api.updateContact(contact.id, body);
+      // An edit sends only what changed (R14: a customer promoted since stays a customer).
+      if (contact) await api.updateContact(contact.id, changedFields(body, { ...contact }));
       else await api.createContact(body);
       await refreshAll(queryClient);
       onClose();
     } catch (error) {
       setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields);
-      else setFormError('The contact did not save. Try again.');
+      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
+        const placed = placeErrors(error.fields, ['name', 'email', 'phone', 'job_title', 'status', 'organization_id']);
+        setErrors(placed.errors);
+        setFormError(placed.formError);
+      } else setFormError('The contact did not save. Try again.');
     }
   }
 

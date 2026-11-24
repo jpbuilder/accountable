@@ -187,3 +187,37 @@ def test_a_422_lists_every_problem_with_its_field(client):
     errors = errors_by_field(response)
     assert set(errors) == {"name", "stage", "value_cents", "probability"}
     assert response.json()["detail"] == "Some values are not valid."
+
+
+# Values out of any real range get a 422 that names the field, not a server error (4.5).
+
+TOO_BIG = 10**20  # larger than any integer SQLite can store
+
+
+@pytest.mark.parametrize("path", ["/api/organizations", "/api/contacts", "/api/deals"])
+def test_an_id_in_the_address_too_large_to_exist_is_refused(client, path):
+    response = client.get(f"{path}/{TOO_BIG}")
+    assert response.status_code == 422
+    assert errors_by_field(response) == {path.split("/")[-1][:-1] + "_id": "This record does not exist."}
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "field"),
+    [
+        ("/api/contacts", {"name": "Priya Shah", "organization_id": TOO_BIG}, "organization_id"),
+        ("/api/deals", {"name": "Depot", "stage": "new", "value_cents": 0, "contact_id": TOO_BIG}, "contact_id"),
+        ("/api/activities", {"type": "note", "description": "Note", "deal_id": TOO_BIG}, "deal_id"),
+    ],
+)
+def test_a_linked_id_too_large_to_exist_is_refused(client, path, body, field):
+    assert errors_by_field(client.post(path, json=body)) == {field: "This record does not exist."}
+
+
+@pytest.mark.parametrize("occurred_at", ["0001-01-01T00:00:00+01:00", "not a date", "2026-13-40T10:00:00Z"])
+def test_an_impossible_activity_date_and_time_is_refused(client, occurred_at):
+    contact = make_contact(client)
+    response = client.post(
+        "/api/activities",
+        json={"type": "note", "description": "Note", "contact_id": contact["id"], "occurred_at": occurred_at},
+    )
+    assert errors_by_field(response) == {"occurred_at": "Enter a real date and time."}

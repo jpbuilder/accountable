@@ -19,9 +19,9 @@ import {
   usualProbability,
   type Stage,
 } from '../format';
-import { MissingRecord, Page, Status } from '../ui/AppShell';
+import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import { Field, checkName, focusFirstError, onlyErrors } from '../ui/Field';
+import { checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
 import { LatePill, StagePill } from '../ui/Pill';
 import { DataTable, TableLink, FilterTabs, SearchBox, useListState, type Column } from '../ui/Table';
 import { TimelinePanel } from '../ui/Timeline';
@@ -141,13 +141,13 @@ export function DealsPage() {
 }
 
 export function DealDetailPage() {
-  const id = Number(useParams().id);
+  const id = parseRecordId(useParams().id);
   const navigate = useNavigate();
-  const query = useQuery({ queryKey: keys.deal(id), queryFn: () => api.deal(id) });
+  const query = useQuery({ queryKey: keys.deal(id ?? 0), queryFn: () => api.deal(id!), enabled: id !== null });
   const [editing, setEditing] = useState(false);
   const remove = useDeleteDeal(() => navigate('/deals'));
 
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (id === null || (query.error instanceof ApiError && query.error.status === 404)) {
     return <MissingRecord title="Deal not found" back="/deals" backLabel="Deals" />;
   }
   if (!query.data) return <Status loading={query.isPending} error={query.error} />;
@@ -234,6 +234,16 @@ interface DealValues {
   contact_id: string;
 }
 
+/**
+ * The close date the form shows until one is typed, which is what the save gives: today for Won
+ * or Lost (R14), otherwise the deal's own date, or 30 days from today for a new deal (decision 15).
+ */
+export function defaultCloseDate(stage: Stage, deal: Deal | null): string {
+  if (deal && stage === deal.stage) return deal.close_date;
+  if (stage === 'won' || stage === 'lost') return todayIso();
+  return deal ? deal.close_date : addDays(todayIso(), 30);
+}
+
 function initialValues(deal: Deal | null, fixedStage?: Stage): DealValues {
   if (deal) {
     return {
@@ -252,12 +262,14 @@ function initialValues(deal: Deal | null, fixedStage?: Stage): DealValues {
     stage,
     value: '',
     probability: String(usualProbability(stage)),
-    // A new deal's close date is 30 days from today (decision 15).
-    close_date: addDays(todayIso(), 30),
+    close_date: defaultCloseDate(stage, null),
     organization_id: '',
     contact_id: '',
   };
 }
+
+// The fields the deal form shows, each with its error beside it.
+const DEAL_FIELDS = ['name', 'stage', 'value_cents', 'probability', 'close_date', 'organization_id', 'contact_id'];
 
 export function validateDeal(values: DealValues): Record<string, string> {
   const cents = parseAmount(values.value);
@@ -289,6 +301,8 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
   const [values, setValues] = useState<DealValues>(initial.current);
   // A probability typed by hand is sent; otherwise the server applies the stage's usual one (R13).
   const [probabilityTouched, setProbabilityTouched] = useState(false);
+  // Likewise a typed close date; otherwise the form shows the date the save will give.
+  const [closeTouched, setCloseTouched] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -306,6 +320,7 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
       stage,
       // Show the probability the save will give, unless one was typed (R13).
       probability: probabilityTouched ? current.probability : String(stage === initial.current.stage && deal ? deal.probability : usualProbability(stage)),
+      close_date: closeTouched ? current.close_date : defaultCloseDate(stage, deal),
     }));
   }
 
@@ -332,7 +347,8 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
       if (full.name !== deal.name) body.name = full.name;
       if (full.stage !== deal.stage) body.stage = full.stage;
       if (full.value_cents !== deal.value_cents) body.value_cents = full.value_cents;
-      if (values.close_date !== before.close_date) body.close_date = full.close_date;
+      // A shown default is not sent, so the server applies R14 itself.
+      if (closeTouched && values.close_date !== before.close_date) body.close_date = full.close_date;
       if (full.organization_id !== deal.organization_id) body.organization_id = full.organization_id;
       if (full.contact_id !== deal.contact_id) body.contact_id = full.contact_id;
       if (full.probability !== undefined && (full.probability !== deal.probability || full.stage !== deal.stage)) {
@@ -347,8 +363,11 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
       onClose();
     } catch (error) {
       setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields);
-      else setFormError('The deal did not save. Try again.');
+      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
+        const placed = placeErrors(error.fields, fixedStage ? DEAL_FIELDS.filter((field) => field !== 'stage') : DEAL_FIELDS);
+        setErrors(placed.errors);
+        setFormError(placed.formError);
+      } else setFormError('The deal did not save. Try again.');
     }
   }
 
@@ -398,7 +417,17 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
           )}
         </Field>
         <Field label="Close date" error={errors.close_date}>
-          {(control) => <input {...control} type="date" value={values.close_date} onChange={set('close_date')} />}
+          {(control) => (
+            <input
+              {...control}
+              type="date"
+              value={values.close_date}
+              onChange={(event) => {
+                setCloseTouched(true);
+                set('close_date')(event);
+              }}
+            />
+          )}
         </Field>
         <Field label="Organization" error={errors.organization_id}>
           {(control) => (

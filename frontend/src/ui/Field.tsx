@@ -70,3 +70,29 @@ export function checkEmail(value: string): string {
 export function onlyErrors(errors: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
 }
+
+/**
+ * Place a 422's errors. Those for fields the form shows go beside the field. Any other, such as a
+ * contact that was deleted while the form was open, goes in the form's own message, so no error
+ * is silent (R21).
+ */
+export function placeErrors(
+  fields: Record<string, string>,
+  shown: readonly string[],
+): { errors: Record<string, string>; formError: string } {
+  const errors: Record<string, string> = {};
+  const others: string[] = [];
+  for (const [field, message] of Object.entries(fields)) {
+    if (shown.includes(field)) errors[field] = message;
+    else others.push(message);
+  }
+  return { errors, formError: others.join(' ') };
+}
+
+/**
+ * For an edit, only the fields whose value differs from the record's. A form opened on older data
+ * then cannot undo a change made since, such as a contact's promotion to customer (R14).
+ */
+export function changedFields<T extends Record<string, unknown>>(next: T, record: Record<string, unknown>): Partial<T> {
+  return Object.fromEntries(Object.entries(next).filter(([field, value]) => value !== record[field])) as Partial<T>;
+}

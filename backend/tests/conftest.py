@@ -30,7 +30,8 @@ def make_client(today: date, *, load_sample_data: bool = False) -> TestClient:
 
     app = create_app(load_sample_data=load_sample_data)
     app.dependency_overrides[get_today] = lambda: today
-    return TestClient(app)
+    # The API answers only requests addressed to localhost (main.ALLOWED_HOSTS).
+    return TestClient(app, base_url="http://localhost")
 
 
 @pytest.fixture

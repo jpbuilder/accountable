@@ -5,9 +5,9 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Organization, type OrganizationImpact } from '../api';
 import { formatDate, money, plural } from '../format';
-import { MissingRecord, Page, Status } from '../ui/AppShell';
+import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import { Field, checkLength, checkName, focusFirstError, onlyErrors } from '../ui/Field';
+import { changedFields, checkLength, checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
 import { LatePill, StagePill, StatusPill } from '../ui/Pill';
 import { DataTable, TableLink, SearchBox, useListState, type Column } from '../ui/Table';
 
@@ -94,13 +94,13 @@ export function OrganizationsPage() {
 }
 
 export function OrganizationDetailPage() {
-  const id = Number(useParams().id);
+  const id = parseRecordId(useParams().id);
   const navigate = useNavigate();
-  const query = useQuery({ queryKey: keys.organization(id), queryFn: () => api.organization(id) });
+  const query = useQuery({ queryKey: keys.organization(id ?? 0), queryFn: () => api.organization(id!), enabled: id !== null });
   const [editing, setEditing] = useState(false);
   const remove = useDeleteOrganization(() => navigate('/organizations'));
 
-  if (query.error instanceof ApiError && query.error.status === 404) {
+  if (id === null || (query.error instanceof ApiError && query.error.status === 404)) {
     return <MissingRecord title="Organization not found" back="/organizations" backLabel="Organizations" />;
   }
   if (!query.data) return <Status loading={query.isPending} error={query.error} />;
@@ -237,14 +237,18 @@ function OrganizationFields({ organization, onClose }: { organization: Organizat
     };
     setBusy(true);
     try {
-      if (organization) await api.updateOrganization(organization.id, body);
+      // An edit sends only what changed, so a form opened on older data cannot undo a later change.
+      if (organization) await api.updateOrganization(organization.id, changedFields(body, { ...organization }));
       else await api.createOrganization(body);
       await refreshAll(queryClient);
       onClose();
     } catch (error) {
       setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields);
-      else setFormError('The organization did not save. Try again.');
+      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
+        const placed = placeErrors(error.fields, ['name', 'industry', 'website', 'notes']);
+        setErrors(placed.errors);
+        setFormError(placed.formError);
+      } else setFormError('The organization did not save. Try again.');
     }
   }
 

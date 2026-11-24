@@ -14,7 +14,7 @@ from app.crm import records, rules
 from app.crm.records import NotFound
 from app.crm.schemas import PipelineMove
 from app.crm.tables import deals
-from app.db import utc_timestamp
+from app.db import utc_timestamp, write_transaction
 
 
 def _totals(rows: list[dict]) -> dict:
@@ -45,7 +45,7 @@ def move_deal(engine: Engine, move: PipelineMove, today: date) -> None:
 
     Across columns the stage rules apply (R12 to R14). Within a column only the place changes.
     """
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         deal = conn.execute(records.deal_select().where(deals.c.id == move.deal_id)).mappings().first()
         if deal is None:
             raise NotFound("Deal not found.")

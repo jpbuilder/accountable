@@ -5,10 +5,14 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import PlainTextResponse
 
 from app.crm.routes import get_today, register_error_handlers, router
 from app.db import create_tables, make_engine
+
+# The Vite proxy forwards Host: localhost; the e2e health checks call 127.0.0.1 directly.
+ALLOWED_HOSTS = ("localhost", "127.0.0.1")
 
 
 def create_app(*, load_sample_data: bool = True) -> FastAPI:
@@ -27,6 +31,9 @@ def create_app(*, load_sample_data: bool = True) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="Accountable", lifespan=lifespan)
+    # Only requests addressed to this computer (4.2). A web page that points its own domain name at
+    # 127.0.0.1 (DNS rebinding) sends that name as the Host, and gets a 400.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(ALLOWED_HOSTS))
 
     @app.get("/api/health", response_class=PlainTextResponse)
     def health() -> str:

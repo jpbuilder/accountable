@@ -62,3 +62,13 @@ def test_a_hand_set_probability_stays_until_the_stage_changes(client):
     client.patch(f"/api/deals/{deal['id']}", json={"probability": 65})
     assert client.patch(f"/api/deals/{deal['id']}", json={"name": "Same stage"}).json()["probability"] == 65
     assert client.patch(f"/api/deals/{deal['id']}", json={"stage": "negotiation"}).json()["probability"] == 75
+
+
+@pytest.mark.parametrize(("stage", "close_date"), [("won", TODAY), ("lost", TODAY), ("new", "2026-12-23")])
+def test_a_deal_added_without_a_close_date(client, stage, close_date):
+    # Added at Won or Lost, a deal closes today, as a move there does (R14). Otherwise in 30 days.
+    assert make_deal(client, stage=stage)["close_date"] == close_date
+
+
+def test_a_deal_added_at_won_keeps_a_sent_close_date(client):
+    assert make_deal(client, stage="won", close_date="2026-11-02")["close_date"] == "2026-11-02"

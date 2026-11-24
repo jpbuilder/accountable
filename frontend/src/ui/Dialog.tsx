@@ -17,11 +17,15 @@ interface DialogProps {
   children: ReactNode;
   /** The element to focus when the dialog opens. Defaults to the first control. */
   initialFocus?: RefObject<HTMLElement | null>;
+  /** The element to focus when the dialog closes, instead of the control that opened it. */
+  returnFocus?: () => HTMLElement | null;
 }
 
-export function Dialog({ open, title, onClose, children, initialFocus }: DialogProps) {
+export function Dialog({ open, title, onClose, children, initialFocus, returnFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const returnFocusRef = useRef(returnFocus);
+  returnFocusRef.current = returnFocus;
   const titleId = useId();
 
   useEffect(() => {
@@ -42,7 +46,7 @@ export function Dialog({ open, title, onClose, children, initialFocus }: DialogP
     const dialog = ref.current;
     if (!dialog) return;
     const handleClose = () => {
-      const target = opener.current;
+      const target = returnFocusRef.current?.() ?? opener.current;
       opener.current = null;
       if (target && target.isConnected) target.focus();
     };
@@ -104,11 +108,13 @@ interface ConfirmDialogProps {
 
 export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', onConfirm, onClose }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmed = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (open) {
+      confirmed.current = false;
       setBusy(false);
       setError('');
     }
@@ -119,6 +125,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', o
     setError('');
     try {
       await onConfirm();
+      confirmed.current = true;
       onClose();
     } catch {
       setError('The delete did not save. Try again.');
@@ -127,7 +134,15 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', o
   }
 
   return (
-    <Dialog open={open} title={title} onClose={onClose} initialFocus={cancelRef}>
+    <Dialog
+      open={open}
+      title={title}
+      onClose={onClose}
+      initialFocus={cancelRef}
+      // After a delete the control that opened the dialog has gone with its record, so focus goes
+      // to the start of the page's content rather than to the top of the page (R21).
+      returnFocus={() => (confirmed.current ? document.getElementById('main') : null)}
+    >
       <div className="confirm-text">{message}</div>
       {error && (
         <p className="form-error" role="alert">

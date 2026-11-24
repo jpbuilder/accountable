@@ -1,5 +1,6 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import type { Active, Over } from '@dnd-kit/core';
 import type { Board, Deal } from '../api';
 import { withTotals } from '../board';
@@ -111,5 +112,130 @@ describe('keyboard moves are announced with the new column and place', () => {
   it('a mouse drag announces where the card will land', () => {
     const say = makeAnnouncements({ current: board() }, { current: board() }, { current: 'pointer' });
     expect(say.onDragOver({ active: active(1), over: over(3) })).toBe('Depot software is now in Proposal, place 1 of 2.');
+  });
+});
+
+// Moves through the page itself, by keyboard: dnd-kit's keyboard sensor runs in jsdom.
+
+function boardOf(layout: Partial<Record<Stage, [number, string][]>>): Board {
+  return withTotals(
+    STAGES.map((stage) => ({
+      stage,
+      totals: { count: 0, value_cents: 0, expected_revenue_cents: 0 },
+      deals: (layout[stage] ?? []).map(([id, name], position) => ({ ...deal(id, name, stage), position })),
+    })),
+  );
+}
+
+const START = boardOf({ new: [[1, 'Alpha'], [2, 'Bravo']] });
+const AFTER_ALPHA = boardOf({ new: [[2, 'Bravo']], qualified: [[1, 'Alpha']] });
+const AFTER_BOTH = boardOf({ qualified: [[2, 'Bravo'], [1, 'Alpha']] });
+
+/** The server: GET /pipeline returns `server.board`; each move waits until the test answers it. */
+function moveServer() {
+  const server = { board: START };
+  const moves: { body: unknown; reply: (status: number, body?: unknown) => Promise<void> }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string, init?: RequestInit) => {
+      if (input === '/api/pipeline/move') {
+        return new Promise<Response>((resolve) => {
+          moves.push({
+            body: JSON.parse(String(init!.body)),
+            reply: (status, body) =>
+              act(async () => {
+                resolve(new Response(JSON.stringify(body ?? { detail: 'Refused.' }), { status }));
+                await new Promise((done) => setTimeout(done, 20));
+              }),
+          });
+        });
+      }
+      const body = input.startsWith('/api/pipeline') ? server.board : [];
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    }),
+  );
+  return { server, moves };
+}
+
+const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
+
+async function press(user: ReturnType<typeof userEvent.setup>, key: string) {
+  await user.keyboard(`[${key}]`);
+  await settle();
+}
+
+async function pickUp(user: ReturnType<typeof userEvent.setup>, name: string) {
+  screen.getByRole('button', { name: `Move ${name}` }).focus();
+  await press(user, 'Space');
+}
+
+const namesIn = (label: string) =>
+  within(screen.getByRole('list', { name: `${label} deals` }))
+    .queryAllByRole('link')
+    .map((link) => link.textContent);
+
+describe('moving cards on the page', () => {
+  it('an arrow key announces the new column and place', async () => {
+    moveServer();
+    const user = userEvent.setup();
+    renderWithProviders(<PipelinePage />);
+    await screen.findByRole('button', { name: 'Move Alpha' });
+    await pickUp(user, 'Alpha');
+    await press(user, 'ArrowRight');
+    expect(document.getElementById('pipeline-moves')).toHaveTextContent('Alpha is now in Qualified, place 1 of 1.');
+    await press(user, 'Escape');
+    expect(namesIn('New')).toEqual(['Alpha', 'Bravo']);
+  });
+
+  it('a refused move puts the card back and says so', async () => {
+    const { moves } = moveServer();
+    const user = userEvent.setup();
+    renderWithProviders(<PipelinePage />);
+    await screen.findByRole('button', { name: 'Move Alpha' });
+    await pickUp(user, 'Alpha');
+    await press(user, 'ArrowRight');
+    await press(user, 'Space');
+    expect(namesIn('Qualified')).toEqual(['Alpha']);
+    await moves[0].reply(500);
+    expect(namesIn('New')).toEqual(['Alpha', 'Bravo']);
+    expect(namesIn('Qualified')).toEqual([]);
+    expect(screen.getByText('The move did not save. The card is back where it was.')).toBeInTheDocument();
+  });
+
+  it('a late reply to an older move does not replace the newer board', async () => {
+    const { server, moves } = moveServer();
+    const user = userEvent.setup();
+    renderWithProviders(<PipelinePage />);
+    await screen.findByRole('button', { name: 'Move Alpha' });
+    await pickUp(user, 'Alpha');
+    await press(user, 'ArrowRight');
+    await press(user, 'Space');
+    await pickUp(user, 'Bravo');
+    await press(user, 'ArrowRight');
+    await press(user, 'Space');
+    expect(moves).toHaveLength(2);
+    server.board = AFTER_BOTH;
+    await moves[1].reply(200, AFTER_BOTH);
+    await moves[0].reply(200, AFTER_ALPHA);
+    await settle();
+    expect(namesIn('Qualified')).toEqual(['Bravo', 'Alpha']);
+    expect(namesIn('New')).toEqual([]);
+  });
+
+  it('a reply during the next drag does not reset that drag', async () => {
+    const { moves } = moveServer();
+    const user = userEvent.setup();
+    renderWithProviders(<PipelinePage />);
+    await screen.findByRole('button', { name: 'Move Alpha' });
+    await pickUp(user, 'Alpha');
+    await press(user, 'ArrowRight');
+    await press(user, 'Space');
+    await pickUp(user, 'Bravo');
+    await press(user, 'ArrowRight');
+    await moves[0].reply(200, AFTER_ALPHA);
+    expect(namesIn('Qualified')).toEqual(['Bravo', 'Alpha']);
+    await press(user, 'Space');
+    expect(moves).toHaveLength(2);
+    expect(moves[1].body).toEqual({ deal_id: 2, stage: 'qualified', position: 0 });
   });
 });

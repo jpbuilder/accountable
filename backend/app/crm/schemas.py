@@ -27,6 +27,8 @@ ActivityType = Literal["note", "call", "email"]
 Order = Literal["asc", "desc"]
 
 MAX_VALUE_CENTS = 100_000_000 * 100  # $100,000,000
+# SQLite's largest integer. No record id can be larger, and a larger number cannot be stored.
+MAX_ID = 2**63 - 1
 EMAIL_SHAPE = re.compile(r"^[^@\s]+@[^@\s]+$")
 
 
@@ -85,7 +87,11 @@ def _check_probability(value: int) -> int:
 def _check_not_future(value: datetime) -> datetime:
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
-    value = value.astimezone(UTC)
+    try:
+        value = value.astimezone(UTC)
+    except (OverflowError, ValueError):
+        # Such as the first minutes of year 1 in a time zone ahead of UTC.
+        raise _error("Enter a real date and time.") from None
     # A minute of leeway for the gap between the form's clock reading and the request.
     if value.timestamp() > datetime.now(UTC).timestamp() + 60:
         raise _error("The date and time cannot be later than now.")
@@ -103,7 +109,7 @@ Description = Annotated[
 ValueCents = Annotated[StrictInt, AfterValidator(_check_value_cents)]
 Probability = Annotated[StrictInt, AfterValidator(_check_probability)]
 OccurredAt = Annotated[datetime, AfterValidator(_check_not_future)]
-RecordId = Annotated[StrictInt, Field(ge=1)]
+RecordId = Annotated[StrictInt, Field(ge=1, le=MAX_ID)]
 
 
 class _Body(BaseModel):

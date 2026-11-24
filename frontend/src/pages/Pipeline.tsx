@@ -118,6 +118,8 @@ export function PipelinePage() {
   const movedToNewColumn = useRef(false);
   const moveSequence = useRef(0);
   const pendingMoves = useRef(0);
+  // True when moves overlapped, or a reply could not be shown: fetch the board once they settle.
+  const reconcile = useRef(false);
   const mode = useRef<DragMode>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
   const [dragMode, setDragMode] = useState<DragMode>(null);
@@ -257,22 +259,43 @@ export function PipelinePage() {
     setActiveId(null);
   }
 
-  /** Send the move. The server's board replaces ours; if the server refuses, the board goes back. */
+  /**
+   * Send the move. The reply to the latest move replaces our board; if the server refuses, the
+   * board goes back. A reply never replaces the board during a drag, and a reply to an older move
+   * is ignored. When moves overlapped, the board is fetched once they have all settled, so it ends
+   * up as the server has it (4.9).
+   */
   async function save(dealId: number, location: Location, before: Board) {
     const sequence = ++moveSequence.current;
     pendingMoves.current += 1;
+    if (pendingMoves.current > 1) reconcile.current = true;
+    const latest = () => sequence === moveSequence.current;
+    const dragging = () => mode.current !== null;
     try {
       const result = await api.move({ deal_id: dealId, stage: location.stage, position: location.index });
-      queryClient.setQueryData(keys.pipeline, result);
-      if (sequence === moveSequence.current) setBoard(result);
+      if (latest()) {
+        // The board effect takes this after a drag that ends without a move.
+        queryClient.setQueryData(keys.pipeline, result);
+        if (!dragging()) setBoard(result);
+      }
       // The deals list, the dashboard and the timelines change too.
       await queryClient.invalidateQueries({ predicate: (item) => item.queryKey[0] !== 'pipeline' });
     } catch {
       setNotice('The move did not save. The card is back where it was.');
-      if (sequence === moveSequence.current) setBoard(before);
-      else await queryClient.invalidateQueries({ queryKey: keys.pipeline });
+      if (latest() && !dragging() && !reconcile.current) setBoard(before);
+      else reconcile.current = true;
     } finally {
       pendingMoves.current -= 1;
+      if (pendingMoves.current === 0 && reconcile.current) {
+        reconcile.current = false;
+        try {
+          const fresh = await queryClient.fetchQuery({ queryKey: keys.pipeline, queryFn: api.pipeline, staleTime: 0 });
+          // During a drag the board effect takes it when the drag ends.
+          if (!dragging() && pendingMoves.current === 0) setBoard(fresh);
+        } catch {
+          // The notice is showing. The next load of the board shows the server's board.
+        }
+      }
     }
   }
 

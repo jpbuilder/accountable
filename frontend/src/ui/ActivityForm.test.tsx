@@ -66,3 +66,22 @@ describe('ActivityForm (R9)', () => {
     });
   });
 });
+
+describe('server errors (R21)', () => {
+  it('shows an error for a field the form does not have as the form’s message', async () => {
+    // For example, the contact was deleted in another tab while this form was open.
+    const user = userEvent.setup();
+    stubFetch({
+      'POST /activities': () => ({
+        status: 422,
+        body: { detail: 'Some values are not valid.', errors: [{ field: 'contact_id', message: 'This contact does not exist.' }] },
+      }),
+    });
+    const onClose = vi.fn();
+    renderWithProviders(<ActivityForm open onClose={onClose} target={{ contact_id: 7 }} now={() => NOW} />);
+    await user.type(screen.getByLabelText('Description'), 'Called about the quote');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This contact does not exist.');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

@@ -12,7 +12,7 @@ from app.crm.records import FieldError, NotFound
 from app.crm.rules import TimelineKey
 from app.crm.schemas import ActivityCreate, ActivityUpdate
 from app.crm.tables import activities, contacts, deals, stage_changes
-from app.db import utc_timestamp
+from app.db import utc_timestamp, write_transaction
 
 
 def _activity(row: Mapping[str, Any]) -> dict:
@@ -41,7 +41,7 @@ def create_activity(engine: Engine, data: ActivityCreate) -> dict:
     """Log an activity on one contact or one deal, never both (R9)."""
     if (data.contact_id is None) == (data.deal_id is None):
         raise FieldError("contact_id", "Choose a contact or a deal, not both.")
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         if data.contact_id is not None:
             if conn.execute(select(contacts.c.id).where(contacts.c.id == data.contact_id)).first() is None:
                 raise FieldError("contact_id", "This contact does not exist.")
@@ -74,7 +74,7 @@ def update_activity(engine: Engine, activity_id: int, data: ActivityUpdate) -> d
             raise FieldError(field, message)
     if "occurred_at" in values:
         values["occurred_at"] = utc_timestamp(values["occurred_at"])
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         current = _get(conn, activity_id)
         follow_up_date = values.get("follow_up_date", current["follow_up_date"])
         if follow_up_date is None:
@@ -89,7 +89,7 @@ def update_activity(engine: Engine, activity_id: int, data: ActivityUpdate) -> d
 
 
 def delete_activity(engine: Engine, activity_id: int) -> None:
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         _get(conn, activity_id)
         conn.execute(delete(activities).where(activities.c.id == activity_id))
 

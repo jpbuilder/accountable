@@ -175,3 +175,52 @@ def test_two_moves_in_a_row(client, board_deals):
     assert _names(board, "qualified") == ["D", "E", "A"]
     entries = client.get(f"/api/deals/{board_deals['A']['id']}/timeline").json()
     assert len(entries) == 1
+
+
+def test_two_moves_at_the_same_moment_keep_every_column_in_order(client, engine, today, monkeypatch):
+    # Writes take turns (db.write_transaction), so a second move reads the board only after the
+    # first has saved. Here the first move pauses after reading a column, and the second starts.
+    import threading
+
+    from app.crm import pipeline, records
+    from app.crm.schemas import PipelineMove
+
+    first, second, third = (make_deal(client, name=name)["id"] for name in ("First", "Second", "Third"))
+    make_deal(client, name="Qualified one", stage="qualified")
+
+    paused = threading.Event()
+    release = threading.Event()
+    real_column_ids = records.column_ids
+
+    def column_ids(conn, stage, **kwargs):
+        ids = real_column_ids(conn, stage, **kwargs)
+        if threading.current_thread().name == "move-1" and not paused.is_set():
+            paused.set()
+            release.wait(5)
+        return ids
+
+    monkeypatch.setattr(records, "column_ids", column_ids)
+    errors = []
+
+    def move(deal_id, stage, position):
+        try:
+            pipeline.move_deal(engine, PipelineMove(deal_id=deal_id, stage=stage, position=position), today)
+        except Exception as error:  # noqa: BLE001 - reported below
+            errors.append(error)
+
+    one = threading.Thread(target=move, args=(first, "qualified", 0), name="move-1")
+    two = threading.Thread(target=move, args=(third, "new", 0), name="move-2")
+    one.start()
+    assert paused.wait(5)
+    two.start()
+    two.join(0.3)  # without turns, the second move would read the half-done board now
+    release.set()
+    one.join(5)
+    two.join(5)
+    assert errors == []
+
+    board = client.get("/api/pipeline").json()
+    assert _names(board, "new") == ["Third", "Second"]
+    assert _positions(board, "new") == [0, 1]
+    assert _names(board, "qualified") == ["First", "Qualified one"]
+    assert _positions(board, "qualified") == [0, 1]

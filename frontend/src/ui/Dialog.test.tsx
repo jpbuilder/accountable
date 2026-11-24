@@ -116,3 +116,17 @@ describe('ConfirmDialog (R8)', () => {
     expect(dealImpactText({ activities: 5, stage_changes: 2 })).toBe('Its 5 activities and 2 stage changes will be deleted.');
   });
 });
+
+describe('focus after a delete (R21)', () => {
+  it('goes to the start of the page content, because the opener has gone with its record', async () => {
+    const user = userEvent.setup();
+    render(
+      <main id="main" tabIndex={-1}>
+        <ConfirmHarness onConfirm={vi.fn()} />
+      </main>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete Northgate Logistics' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+});

@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, refreshAll, type Activity } from '../api';
 import { ACTIVITY_LABELS, fromLocalInput, toLocalInput, type ActivityType } from '../format';
 import { Dialog } from './Dialog';
-import { Field, checkLength, focusFirstError, onlyErrors } from './Field';
+import { checkLength, Field, focusFirstError, onlyErrors, placeErrors } from './Field';
 
 export type ActivityTarget = { contact_id: number } | { deal_id: number };
 
@@ -79,8 +79,11 @@ function ActivityFields({ onClose, target, activity, now }: Omit<ActivityFormPro
       onClose();
     } catch (error) {
       setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields);
-      else setFormError('The activity did not save. Try again.');
+      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
+        const placed = placeErrors(error.fields, ['description', 'occurred_at', 'follow_up_date']);
+        setErrors(placed.errors);
+        setFormError(placed.formError);
+      } else setFormError('The activity did not save. Try again.');
     }
   }
 

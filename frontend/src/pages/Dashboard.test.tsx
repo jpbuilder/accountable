@@ -149,3 +149,17 @@ describe('roundTicks', () => {
     expect(roundTicks(0)).toHaveLength(5);
   });
 });
+
+describe('a follow-up that does not save (R10)', () => {
+  it('is unticked again, and the page says so', async () => {
+    const user = userEvent.setup();
+    stubFetch({ 'GET /dashboard': DATA, 'PATCH /activities/11': () => ({ status: 500, body: { detail: 'Error' } }) });
+    renderWithProviders(<DashboardPage />);
+    const box = await screen.findByRole('checkbox', { name: 'Mark done: Call Priya Shah about the depot quote' });
+    await user.click(box);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '"Call Priya Shah about the depot quote" was not marked done. Try again.',
+    );
+    expect(box).not.toBeChecked();
+  });
+});

@@ -90,3 +90,26 @@ describe('OrganizationDetailPage', () => {
     expect(after.filter((call) => call.path.startsWith('/organizations/2'))).toEqual([]);
   });
 });
+
+describe('editing an organization', () => {
+  it('sends only the fields that changed', async () => {
+    const user = userEvent.setup();
+    const calls = stubFetch({ 'PATCH /organizations/2': { id: 2 } });
+    const organization = {
+      id: 2,
+      name: 'Northgate Logistics',
+      website: 'northgate.example',
+      industry: '',
+      notes: 'Met at the depot fair.',
+      contacts_count: 0,
+      deals_count: 0,
+      created_at: '',
+      updated_at: '',
+    };
+    renderWithProviders(<OrganizationForm open organization={organization} onClose={vi.fn()} />);
+    await user.type(screen.getByLabelText('Industry'), 'Logistics');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((call) => call.method === 'PATCH')).toBe(true));
+    expect(calls.find((call) => call.method === 'PATCH')!.body).toEqual({ industry: 'Logistics' });
+  });
+});

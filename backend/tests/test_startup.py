@@ -1,5 +1,6 @@
 """Startup (R3, R18, 4.10): sample data loads once, data survives restarts and second instances."""
 
+import pytest
 from sqlalchemy import delete, func, select
 
 from app.crm.tables import activities, contacts, deals, organizations, stage_changes
@@ -58,3 +59,14 @@ def test_deleting_through_the_api_does_not_reload_either(db_path, today):
             assert client.delete(f"/api/organizations/{org['id']}").status_code == 204
     with make_client(today, load_sample_data=True) as client:
         assert _counts(client)["organizations"] == 0
+
+
+@pytest.mark.parametrize("folder", ["q?x", "pct%41", "with space"])
+def test_the_database_file_is_where_the_path_says(tmp_path, monkeypatch, today, folder):
+    # Characters such as ? and % are part of the file name, not URL syntax (4.10).
+    path = tmp_path / folder / "accountable.db"
+    monkeypatch.setenv("ACCOUNTABLE_DB_PATH", str(path))
+    with make_client(today) as client:
+        make_org(client)
+    assert path.is_file()
+    assert sorted(p.name for p in path.parent.iterdir()) == ["accountable.db"]

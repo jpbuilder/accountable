@@ -98,6 +98,7 @@ export function TimelinePanel({ record }: { record: { type: 'contact' | 'deal'; 
   });
   const [form, setForm] = useState<{ open: boolean; activity: Activity | null }>({ open: false, activity: null });
   const confirm = useConfirm();
+  const [notice, setNotice] = useState('');
   const target = record.type === 'contact' ? { contact_id: record.id } : { deal_id: record.id };
 
   return (
@@ -116,6 +117,11 @@ export function TimelinePanel({ record }: { record: { type: 'contact' | 'deal'; 
         </button>
       </div>
       <Status loading={query.isPending} error={query.error} />
+      {notice && (
+        <p className="form-error" role="alert">
+          {notice}
+        </p>
+      )}
       {query.data && (
         <Timeline
           entries={query.data}
@@ -132,7 +138,14 @@ export function TimelinePanel({ record }: { record: { type: 'contact' | 'deal'; 
             })
           }
           onToggleDone={async (entry, done) => {
-            await api.updateActivity(entry.id, { is_done: done });
+            setNotice('');
+            try {
+              await api.updateActivity(entry.id, { is_done: done });
+            } catch {
+              // The box shows the saved state again, because it follows the server's data.
+              setNotice('The follow-up did not save. Try again.');
+              return;
+            }
             await refreshAll(queryClient);
           }}
         />

@@ -1,5 +1,5 @@
-// R22: each screen shows its main content within one second, with the sample data and with the
-// large profile (500 deals, 1,000 contacts).
+// R22: each screen, the five sections and the three detail pages, shows its main content within one
+// second, with the sample data and with the large profile (500 deals, 1,000 contacts).
 //
 // The app runs in development mode (decision 13), so the first visit compiles the modules. The
 // check loads the app once, then times each screen as a person opens it from the sidebar, and a
@@ -19,6 +19,14 @@ const SCREENS = [
   { label: 'Deals', path: '/deals', ready: (page: Page) => page.locator('table.data-table tbody tr').first() },
   { label: 'Pipeline', path: '/pipeline', ready: (page: Page) => page.locator('li.card').first() },
 ];
+
+// The detail pages, opened from the first row of their list. The details panel is the main content.
+const DETAILS = [
+  { label: 'Organization detail', list: '/organizations' },
+  { label: 'Contact detail', list: '/contacts' },
+  { label: 'Deal detail', list: '/deals' },
+];
+const detailReady = (page: Page) => page.getByRole('heading', { level: 2, name: 'Details' });
 
 async function timeScreens(page: Page) {
   const timings: Record<string, { open: number; reload: number }> = {};
@@ -43,6 +51,20 @@ async function timeScreens(page: Page) {
     timings[screen.label] = { open, reload };
     // Go somewhere else, so the next click opens a fresh screen.
     await page.goto('/organizations/1');
+  }
+  for (const detail of DETAILS) {
+    await page.goto(detail.list);
+    const firstLink = page.locator('table.data-table tbody tr td:first-child a').first();
+    await firstLink.waitFor({ state: 'visible', timeout: 10_000 });
+    let started = Date.now();
+    await firstLink.click();
+    await detailReady(page).waitFor({ state: 'visible', timeout: 10_000 });
+    const open = Date.now() - started;
+    started = Date.now();
+    await page.reload();
+    await detailReady(page).waitFor({ state: 'visible', timeout: 10_000 });
+    const reload = Date.now() - started;
+    timings[detail.label] = { open, reload };
   }
   return timings;
 }

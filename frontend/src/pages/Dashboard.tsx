@@ -6,6 +6,7 @@
 // in the mockup. Every chart has a text version for screen readers, and the drawn chart is hidden
 // from them.
 
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
@@ -256,31 +257,47 @@ function Funnel({ steps }: { steps: DashboardData['funnel'] }) {
 
 function FollowUps({ items }: { items: FollowUp[] }) {
   const queryClient = useQueryClient();
+  const [failed, setFailed] = useState('');
   if (items.length === 0) return <p className="empty">No follow-ups are overdue or due in the next 7 days.</p>;
-  async function markDone(item: FollowUp) {
-    await api.updateActivity(item.activity_id, { is_done: true });
+  async function markDone(item: FollowUp, box: HTMLInputElement) {
+    setFailed('');
+    try {
+      await api.updateActivity(item.activity_id, { is_done: true });
+    } catch {
+      // Not saved: untick the box and say so, so the follow-up does not look done (R10).
+      box.checked = false;
+      setFailed(`"${item.description}" was not marked done. Try again.`);
+      return;
+    }
     await refreshAll(queryClient);
   }
   return (
-    <ul>
-      {items.map((item) => {
-        const path = `/${item.record_type === 'contact' ? 'contacts' : 'deals'}/${item.record_id}`;
-        return (
-          <li key={item.activity_id} className="item">
-            <input type="checkbox" aria-label={`Mark done: ${item.description}`} onChange={() => markDone(item)} />
-            <div>
-              <div className="t">{item.description}</div>
-              <div className="o">
-                <Link to={path}>{item.record_name}</Link>
-                {item.organization_name && item.organization_name !== item.record_name ? `, ${item.organization_name}` : ''}, due{' '}
-                {formatDate(item.follow_up_date)}
+    <>
+      {failed && (
+        <p className="form-error" role="alert">
+          {failed}
+        </p>
+      )}
+      <ul>
+        {items.map((item) => {
+          const path = `/${item.record_type === 'contact' ? 'contacts' : 'deals'}/${item.record_id}`;
+          return (
+            <li key={item.activity_id} className="item">
+              <input type="checkbox" aria-label={`Mark done: ${item.description}`} onChange={(event) => markDone(item, event.currentTarget)} />
+              <div>
+                <div className="t">{item.description}</div>
+                <div className="o">
+                  <Link to={path}>{item.record_name}</Link>
+                  {item.organization_name && item.organization_name !== item.record_name ? `, ${item.organization_name}` : ''}, due{' '}
+                  {formatDate(item.follow_up_date)}
+                </div>
               </div>
-            </div>
-            <span className={`pill ${item.bucket === 'overdue' ? 'pill-over' : 'pill-soon'}`}>{followUpLabel(item.bucket, item.days)}</span>
-          </li>
-        );
-      })}
-    </ul>
+              <span className={`pill ${item.bucket === 'overdue' ? 'pill-over' : 'pill-soon'}`}>{followUpLabel(item.bucket, item.days)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

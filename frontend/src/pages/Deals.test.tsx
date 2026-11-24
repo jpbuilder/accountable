@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Deal } from '../api';
 import { addDays, todayIso } from '../format';
 import { deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
-import { DealDetailPage, DealForm } from './Deals';
+import { Route, Routes } from 'react-router';
+import { DealDetailPage, DealForm, DealsPage } from './Deals';
 
 const DEAL: Deal = {
   id: 3,
@@ -109,5 +110,92 @@ describe('DealDetailPage', () => {
       impact: { activities: 0, stage_changes: 0 },
     });
     expect(after.filter((call) => call.path.startsWith('/deals/5'))).toEqual([]);
+  });
+});
+
+describe('the close date a new deal starts with (R14, decision 15)', () => {
+  it('is today for a deal added in the Won or Lost column', () => {
+    stubFetch({});
+    renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} fixedStage="won" />);
+    expect(screen.getByLabelText('Close date')).toHaveValue(todayIso());
+  });
+
+  it('follows the stage until a date is typed', async () => {
+    const user = userEvent.setup();
+    stubFetch({});
+    renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} />);
+    const close = screen.getByLabelText('Close date');
+    await user.selectOptions(screen.getByLabelText('Stage'), 'lost');
+    expect(close).toHaveValue(todayIso());
+    await user.selectOptions(screen.getByLabelText('Stage'), 'proposal');
+    expect(close).toHaveValue(addDays(todayIso(), 30));
+    await user.clear(close);
+    await user.type(close, '2027-03-01');
+    await user.selectOptions(screen.getByLabelText('Stage'), 'won');
+    expect(close).toHaveValue('2027-03-01');
+  });
+});
+
+describe('the deals table', () => {
+  it('says the amounts are in US dollars (R24)', async () => {
+    stubFetch({ 'GET /deals': [DEAL] });
+    renderWithProviders(<DealsPage />);
+    expect(await screen.findByRole('columnheader', { name: /^Value, USD/ })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^Expected revenue, USD/ })).toBeInTheDocument();
+  });
+});
+
+describe('a deal detail address', () => {
+  it.each(['/deals/abc', '/deals/1.5', '/deals/0'])('%s shows Deal not found without asking the server', async (path) => {
+    const calls = stubFetch({});
+    renderWithProviders(
+      <Routes>
+        <Route path="/deals/:id" element={<DealDetailPage />} />
+      </Routes>,
+      { route: path },
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Deal not found' })).toBeInTheDocument();
+    expect(calls.filter((call) => call.path.startsWith('/deals/'))).toEqual([]);
+  });
+
+  it('a follow-up whose Done does not save says so', async () => {
+    const user = userEvent.setup();
+    const entry = {
+      kind: 'activity',
+      id: 9,
+      at: '2026-11-20T10:00:00Z',
+      record_type: 'deal',
+      record_id: 5,
+      record_name: 'Summit pilot renewal',
+      activity: {
+        id: 9,
+        type: 'call',
+        contact_id: null,
+        deal_id: 5,
+        description: 'Call about the renewal',
+        occurred_at: '2026-11-20T10:00:00Z',
+        follow_up_date: '2026-11-25',
+        is_done: false,
+        created_at: '',
+        updated_at: '',
+      },
+      from_stage: null,
+      to_stage: null,
+    };
+    stubFetch({
+      'GET /deals/5': { ...DEAL, id: 5, organization: null, contact: null },
+      'GET /deals/5/timeline': [entry],
+      'PATCH /activities/9': () => ({ status: 500, body: { detail: 'Error' } }),
+    });
+    renderWithProviders(
+      <Routes>
+        <Route path="/deals/:id" element={<DealDetailPage />} />
+      </Routes>,
+      { route: '/deals/5' },
+    );
+    const done = await screen.findByRole('checkbox', { name: 'Done' });
+    await user.click(done);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The follow-up did not save. Try again.');
+    expect(done).not.toBeChecked();
   });
 });

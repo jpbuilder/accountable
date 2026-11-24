@@ -91,3 +91,13 @@ export function MissingRecord({ title, back, backLabel }: { title: string; back:
     </Page>
   );
 }
+
+/**
+ * A record id from the address, or null when the address cannot name a record, such as
+ * /deals/abc or /deals/1.5. The page then shows its not-found message without asking the server (R2).
+ */
+export function parseRecordId(value: string | undefined): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}

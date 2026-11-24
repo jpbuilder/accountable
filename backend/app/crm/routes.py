@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
@@ -13,6 +13,7 @@ from sqlalchemy import Engine
 from app.crm import activities, dashboard, pipeline, records
 from app.crm.records import FieldError, NotFound
 from app.crm.schemas import (
+    MAX_ID,
     Activity,
     ActivityCreate,
     ActivityUpdate,
@@ -54,6 +55,8 @@ def get_engine(request: Request) -> Engine:
 
 EngineDep = Annotated[Engine, Depends(get_engine)]
 TodayDep = Annotated[date, Depends(get_today)]
+# A record id in the address. A number larger than any id SQLite can store gets a 422, not a 500.
+PathId = Annotated[int, Path(le=MAX_ID)]
 
 
 # Organizations
@@ -73,24 +76,24 @@ def create_organization(body: OrganizationCreate, engine: EngineDep, today: Toda
 
 
 @router.get("/organizations/{organization_id}", response_model=OrganizationDetail)
-def get_organization(organization_id: int, engine: EngineDep, today: TodayDep):
+def get_organization(organization_id: PathId, engine: EngineDep, today: TodayDep):
     return records.get_organization(engine, organization_id, today)
 
 
 @router.patch("/organizations/{organization_id}", response_model=OrganizationDetail)
-def update_organization(organization_id: int, body: OrganizationUpdate, engine: EngineDep, today: TodayDep):
+def update_organization(organization_id: PathId, body: OrganizationUpdate, engine: EngineDep, today: TodayDep):
     records.update_organization(engine, organization_id, body)
     return records.get_organization(engine, organization_id, today)
 
 
 @router.delete("/organizations/{organization_id}", status_code=204)
-def delete_organization(organization_id: int, engine: EngineDep):
+def delete_organization(organization_id: PathId, engine: EngineDep):
     records.delete_organization(engine, organization_id)
     return Response(status_code=204)
 
 
 @router.get("/organizations/{organization_id}/delete-impact", response_model=OrganizationImpact)
-def organization_delete_impact(organization_id: int, engine: EngineDep):
+def organization_delete_impact(organization_id: PathId, engine: EngineDep):
     return records.organization_delete_impact(engine, organization_id)
 
 
@@ -117,29 +120,29 @@ def create_contact(body: ContactCreate, engine: EngineDep, today: TodayDep):
 
 
 @router.get("/contacts/{contact_id}", response_model=ContactDetail)
-def get_contact(contact_id: int, engine: EngineDep, today: TodayDep):
+def get_contact(contact_id: PathId, engine: EngineDep, today: TodayDep):
     return records.get_contact(engine, contact_id, today)
 
 
 @router.patch("/contacts/{contact_id}", response_model=ContactDetail)
-def update_contact(contact_id: int, body: ContactUpdate, engine: EngineDep, today: TodayDep):
+def update_contact(contact_id: PathId, body: ContactUpdate, engine: EngineDep, today: TodayDep):
     records.update_contact(engine, contact_id, body)
     return records.get_contact(engine, contact_id, today)
 
 
 @router.delete("/contacts/{contact_id}", status_code=204)
-def delete_contact(contact_id: int, engine: EngineDep):
+def delete_contact(contact_id: PathId, engine: EngineDep):
     records.delete_contact(engine, contact_id)
     return Response(status_code=204)
 
 
 @router.get("/contacts/{contact_id}/delete-impact", response_model=ContactImpact)
-def contact_delete_impact(contact_id: int, engine: EngineDep):
+def contact_delete_impact(contact_id: PathId, engine: EngineDep):
     return records.contact_delete_impact(engine, contact_id)
 
 
 @router.get("/contacts/{contact_id}/timeline", response_model=list[TimelineEntry])
-def contact_timeline(contact_id: int, engine: EngineDep):
+def contact_timeline(contact_id: PathId, engine: EngineDep):
     return activities.contact_timeline(engine, contact_id)
 
 
@@ -169,29 +172,29 @@ def create_deal(body: DealCreate, engine: EngineDep, today: TodayDep):
 
 
 @router.get("/deals/{deal_id}", response_model=DealDetail)
-def get_deal(deal_id: int, engine: EngineDep, today: TodayDep):
+def get_deal(deal_id: PathId, engine: EngineDep, today: TodayDep):
     return records.get_deal(engine, deal_id, today)
 
 
 @router.patch("/deals/{deal_id}", response_model=DealDetail)
-def update_deal(deal_id: int, body: DealUpdate, engine: EngineDep, today: TodayDep):
+def update_deal(deal_id: PathId, body: DealUpdate, engine: EngineDep, today: TodayDep):
     records.update_deal(engine, deal_id, body, today)
     return records.get_deal(engine, deal_id, today)
 
 
 @router.delete("/deals/{deal_id}", status_code=204)
-def delete_deal(deal_id: int, engine: EngineDep):
+def delete_deal(deal_id: PathId, engine: EngineDep):
     records.delete_deal(engine, deal_id)
     return Response(status_code=204)
 
 
 @router.get("/deals/{deal_id}/delete-impact", response_model=DealImpact)
-def deal_delete_impact(deal_id: int, engine: EngineDep):
+def deal_delete_impact(deal_id: PathId, engine: EngineDep):
     return records.deal_delete_impact(engine, deal_id)
 
 
 @router.get("/deals/{deal_id}/timeline", response_model=list[TimelineEntry])
-def deal_timeline(deal_id: int, engine: EngineDep):
+def deal_timeline(deal_id: PathId, engine: EngineDep):
     return activities.deal_timeline(engine, deal_id)
 
 
@@ -204,12 +207,12 @@ def create_activity(body: ActivityCreate, engine: EngineDep):
 
 
 @router.patch("/activities/{activity_id}", response_model=Activity)
-def update_activity(activity_id: int, body: ActivityUpdate, engine: EngineDep):
+def update_activity(activity_id: PathId, body: ActivityUpdate, engine: EngineDep):
     return activities.update_activity(engine, activity_id, body)
 
 
 @router.delete("/activities/{activity_id}", status_code=204)
-def delete_activity(activity_id: int, engine: EngineDep):
+def delete_activity(activity_id: PathId, engine: EngineDep):
     activities.delete_activity(engine, activity_id)
     return Response(status_code=204)
 
@@ -269,10 +272,13 @@ def register_error_handlers(app: FastAPI) -> None:
                 message = "This field is not recognised."
             elif item.get("type") in ("literal_error", "enum"):
                 message = "Choose one of the listed values."
-            elif item.get("type", "").startswith("date") or item.get("type") == "date_from_datetime_parsing":
-                message = "Enter a real date, such as 2026-11-23."
             elif item.get("type", "").startswith("datetime"):
+                # Checked before "date", which datetime errors also start with.
                 message = "Enter a real date and time."
+            elif item.get("type", "").startswith("date"):
+                message = "Enter a real date, such as 2026-11-23."
+            elif field.endswith("_id") and item.get("type") in ("greater_than_equal", "less_than_equal"):
+                message = "This record does not exist."
             elif item.get("type", "").startswith("int") or item.get("type") == "bool_type":
                 message = "Enter a whole number." if item.get("type", "").startswith("int") else message
             problems.append({"field": field, "message": message})

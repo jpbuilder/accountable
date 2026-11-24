@@ -121,6 +121,7 @@ Each follow-up has a Mark done checkbox. Marking it done removes it from the Das
 
 - When a deal moves to Won, its main contact becomes a customer if the contact is a lead or qualified. A customer stays a customer. This applies to a drag and to the edit form.
 - When a deal moves to Won or Lost, its close date becomes today, unless the same save sets a close date.
+- A deal added straight into Won or Lost follows the same rules: its close date is today unless the save sets one, and at Won its main contact becomes a customer. When a won deal gets a new main contact, that contact becomes a customer too.
 - A deal counts as won in the month of its close date.
 
 ### Pipeline board
@@ -192,7 +193,7 @@ The stack comes from [TECH_STACK.md](TECH_STACK.md). Each library below replaces
 | Routes | React Router |
 | Fetching and refresh | TanStack Query |
 | Tables | TanStack Table, for display only. The server does the sorting and searching. |
-| Charts | Recharts |
+| Charts | Recharts for the line and bar charts. The stacked pipeline bar and the funnel are sized blocks, as in option D. |
 | Drag and drop | dnd-kit (core and sortable), with its keyboard sensor |
 | Dialogs | The native `<dialog>` element |
 | Fonts | The `@fontsource` npm packages for Instrument Sans, Instrument Serif and JetBrains Mono |
@@ -218,7 +219,7 @@ frontend/                 React app
     format.ts             money, dates and timeline labels (R24)
     board.ts              pipeline moves and totals (4.9)
     styles/               colour tokens, fonts and global styles
-    ui/                   shared pieces: app shell, table, dialog, pills, timeline, activity form
+    ui/                   shared pieces: app shell, table, dialog, pills, timeline, activity form, form field
     pages/                one file per section: list, detail view and record form
   vite.config.ts          dev server; forwards /api to the backend
 backend/
@@ -256,8 +257,8 @@ Browser (Google Chrome)
   SQLite file at data/accountable.db
 ```
 
-- The backend listens on 127.0.0.1 only. Nothing else on the network can reach it.
-- Each request that writes runs in one transaction. A pipeline move, a deal save that changes the stage, or a delete that clears links either finishes completely or changes nothing.
+- The backend listens on 127.0.0.1 only. Nothing else on the network can reach it. It also refuses any request whose Host is not `localhost` or `127.0.0.1`, so a web page that points its own domain at this computer (DNS rebinding) gets a 400.
+- Each request that writes runs in one transaction. A pipeline move, a deal save that changes the stage, or a delete that clears links either finishes completely or changes nothing. Write requests take turns (`db.write_transaction`), so one request's reads never see another's half-done work. The app runs as one process.
 - The rules in 4.4 are pure functions in `crm/rules.py`. The domain modules call them, and the tests call them directly.
 
 ### 4.3 Data model
@@ -279,7 +280,7 @@ Money is stored as whole cents. Timestamps are stored in UTC. Close dates and fo
 Notes:
 
 - The links are declared as foreign keys in the table definitions. The clean-up on delete is done by the domain modules in code (R8), not by database cascade rules. All SQL then goes through SQLAlchemy Core, and the code needs no raw SQL.
-- Indexes: deals (stage, position), deals (close_date), activities (contact_id), activities (deal_id), activities (follow_up_date), stage_changes (deal_id).
+- Indexes: deals (stage, position), deals (close_date), activities (contact_id), activities (deal_id), activities (follow_up_date), stage_changes (deal_id), and the links contacts (organization_id), deals (organization_id) and deals (contact_id).
 - There is no users table. Sign-in is for a later intent.
 
 ### 4.4 Rules
@@ -294,7 +295,7 @@ All rules are pure functions in `crm/rules.py`, with their own tests:
 - `follow_up_bucket(due, today)`: returns overdue, coming_up or later (R10).
 - `last_twelve_months(today)`: the 12 calendar months, oldest first, ending with the current month (R17).
 - `funnel_counts(stage_counts)`: the cumulative counts in R17.
-- `timeline_order(entries)`: newest first. Ties are broken by kind, then by id.
+- `timeline_order(entries, key)`: newest first. Ties are broken by kind (activities before stage changes), then by id. `key` reads the time, kind and id from an entry, so contact and deal timelines can share it.
 
 ### 4.5 API
 
@@ -454,7 +455,7 @@ Data handling:
 - The pipeline is the exception to waiting for the server. A card move changes the board at once. `board.ts` computes the new board, then the move is sent, and the server's board replaces the local one. If the server refuses the move, the board returns to its earlier state and a message says the move did not save.
 - Forms are plain controlled inputs. No form library is used.
 
-Shared pieces live in `ui/`: AppShell; Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; and ActivityForm, which the contact and deal pages both use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes, and charts use Recharts directly.
+Shared pieces live in `ui/`: AppShell; Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; ActivityForm, which the contact and deal pages both use; and Field, the labelled field with its error and the checks in 4.6, which all four forms use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes. The line and bar charts use Recharts directly; the stacked pipeline bar and the funnel are sized blocks.
 
 ### 4.10 Backend structure
 
@@ -462,6 +463,7 @@ Shared pieces live in `ui/`: AppShell; Table (TanStack Table, with sortable head
 - The domain modules hold the reads and writes, using SQLAlchemy Core. Each write is one transaction.
 - Startup (`main.py`) creates any missing tables. Then, if `app_state` has no `sample_data_loaded` flag, it loads the sample data and sets the flag.
 - The database path is the value of `ACCOUNTABLE_DB_PATH` if set, or `data/accountable.db` at the repo root. Tests and end-to-end runs set their own path. `db.py` reads it.
+- The ports are 8000 and 5173 unless `ACCOUNTABLE_API_PORT` and `ACCOUNTABLE_WEB_PORT` are set. The frontend's proxy reads both. The end-to-end run sets them so it never meets `npm run dev`.
 - Routes get today's date from a FastAPI dependency, `get_today`. Tests replace it with a fixed date through `app.dependency_overrides`. The domain functions take the date as an argument.
 
 Clean-up on delete (R8), done in the same transaction as the delete:
@@ -512,7 +514,7 @@ Reset (R19) replaces all of this. A larger profile, with 500 deals and 1,000 con
 | `npm test` | Runs Vitest, pytest and Playwright. Fails if any test fails. |
 | `npm run seed` | Asks for confirmation, then replaces all data with the sample data. `-- --yes` skips the question. |
 
-Prerequisites: Node.js 24 or later (26 is the current LTS), uv, and Google Chrome for the end-to-end tests. uv installs Python 3.12 if it is missing. The first `npm run dev` installs the Python packages through `uv run`.
+Prerequisites: Node.js 24 or later (26 is the current LTS), uv, and Google Chrome for the end-to-end tests. uv installs Python 3.12 if it is missing; `.python-version` names the version. The first `npm run dev` installs the Python packages through `uv run`.
 
 ### 4.13 Testing
 
@@ -525,7 +527,7 @@ Prerequisites: Node.js 24 or later (26 is the current LTS), uv, and Google Chrom
 | End to end | Playwright Test in `e2e/`, with installed Chrome | The journeys in section 4.3 of [plan.md](plan.md), which cover the success criteria in section 6. A console error fails the test. Requests go only to localhost. Main content of each screen is visible within one second. An axe scan of each page finds no serious or critical violations. No sideways scrolling at 1280 px. A keyboard-only pass. |
 | Manual | Checklist in section 7 | Mac, Linux and Windows, in Chrome (criterion 8) |
 
-The end-to-end run starts its own backend and frontend. It sets `ACCOUNTABLE_DB_PATH` to `e2e/.tmp/test.db`, rebuilds that database with the sample data, and then runs. The real `data/accountable.db` is never touched.
+The end-to-end run starts its own backend and frontend, on ports 8010 and 5180. It sets `ACCOUNTABLE_DB_PATH` to `e2e/.tmp/test.db`, rebuilds that database with the sample data, and then runs. The restart test starts a second pair on ports 8020 and 5190, with `e2e/.tmp/persistence.db`. The real `data/accountable.db` is never touched.
 
 ## 5. Decisions this spec makes
 
@@ -545,7 +547,7 @@ The intent leaves these open. Each can be changed before the build starts.
 12. **Reset asks for confirmation.** `--yes` skips the question.
 13. **Development mode serves the app.** Vite (port 5173) serves the frontend and FastAPI (port 8000) serves the backend. The MVP needs no production build.
 14. **No database cascades.** Clean-up on delete happens in the domain modules (4.10). The code needs no SQL text.
-15. **Defaults.** A new contact is a lead. A new deal's close date is 30 days from today. A deal added from the Deals page starts at New.
+15. **Defaults.** A new contact is a lead. A new deal's close date is 30 days from today, or today if it is added at Won or Lost (R14). A deal added from the Deals page starts at New.
 16. **Accessibility beyond the intent.** The intent asks for keyboard use and labels. This spec also asks for visible focus, announced errors, and automated axe checks.
 17. **Money shows the dollar sign on every amount.** Headings and chart titles that show amounts also say USD (R24).
 18. **Darker text variants.** The colour table in 4.8 adds darker variants of Cerulean and Raspberry, and ink variants of Sea Green, Marigold and Coral, so small text passes contrast checks.

@@ -25,7 +25,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.crm import rules
 from app.crm.tables import activities, app_state, contacts, deals, organizations, stage_changes
-from app.db import create_tables, database_path, make_engine, utc_timestamp
+from app.db import create_tables, database_path, make_engine, utc_timestamp, write_transaction
 
 SAMPLE_DATA_FLAG = "sample_data_loaded"
 RANDOM_SEED = 20261123
@@ -482,7 +482,7 @@ def load_sample_data_once(engine: Engine, today: date, profile: Profile = DEFAUL
     if flag is not None:
         return False
     try:
-        with engine.begin() as conn:
+        with write_transaction(engine) as conn:
             conn.execute(insert(app_state).values(key=SAMPLE_DATA_FLAG, value=today.isoformat()))
             _insert_sample_data(conn, today, profile)
     except IntegrityError:
@@ -493,7 +493,7 @@ def load_sample_data_once(engine: Engine, today: date, profile: Profile = DEFAUL
 def reset(engine: Engine, today: date, profile: Profile = DEFAULT) -> None:
     """Replace all data with the sample data, in one transaction (R19)."""
     create_tables(engine)
-    with engine.begin() as conn:
+    with write_transaction(engine) as conn:
         for table in (activities, stage_changes, deals, contacts, organizations, app_state):
             conn.execute(delete(table))
         conn.execute(insert(app_state).values(key=SAMPLE_DATA_FLAG, value=today.isoformat()))
