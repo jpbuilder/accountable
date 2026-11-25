@@ -66,6 +66,7 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 - Day 3 merge, 23 Nov 2026: the `mvp` branch was merged into `main` (a fast-forward to 293d1dc) and deleted, so the commits listed above are now on `main`.
   - Ed's 11 commits from `origin/main` were then merged (b5ced4d), with no conflicts. They change only `README.md`, three files in `course/` and `community_contributions/`, not the app.
   - `npm test` on the merged `main`, 24 Nov 2026: all pass (Vitest 100, pytest 291, Playwright 59).
+- Day 3 finish, 24 Nov 2026: ideas for later recorded below, and `main` pushed to the fork, `jpengx18/accountable` (remote `fork`). Sharing the documents in a pull request is optional and was skipped.
 
 ## Decisions made during the build
 
