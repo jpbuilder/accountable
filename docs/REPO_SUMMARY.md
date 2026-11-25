@@ -1,6 +1,6 @@
 # Accountable repository summary
 
-This summary is written in ASD-STE100 style. It is a snapshot of the repository at commit `7e9120e` (Day 2 Setup), written on 2026-11-22.
+This summary is written in ASD-STE100 style. It is a snapshot of the repository at commit `df018c2` (Day 2 Setup), written on 2026-11-22.
 
 ## 1. What the repository is
 
@@ -12,7 +12,7 @@ The course project is Accountable. Accountable is a business management system. 
 
 - The application code does not exist yet. There is no `frontend/` folder, no `backend/` folder, no `package.json` and no tests.
 - Day 2 setup is complete. It adds Claude Code settings, the Playwright MCP server, the `brand` skill and the frontend-design plugin.
-- The last commit on `main` is `7e9120e Day 2 Setup`.
+- The last commit on `main` is `df018c2 Day 2 Setup`.
 - Two files have uncommitted changes: [.claude/settings.json](../.claude/settings.json) and [docs/STATUS.md](STATUS.md).
 
 ## 3. Repository layout

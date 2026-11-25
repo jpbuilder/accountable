@@ -1,8 +1,8 @@
 # Build plan: Accountable MVP
 
-Status: built. Phases 0 to 9 are done and committed on the `mvp` branch (4bd2fb8), with fixes from the 23 Nov 2026 review. Phase 10 is still to do; see `STATUS.md`.
+Status: built. Phases 0 to 9 are done and committed on the `mvp` branch (c6ec1b5), with fixes from the 23 Nov 2026 review. Phase 10 is still to do; see `STATUS.md`.
 Date: 23 Nov 2026
-Sources: [intent.md](intent.md) and [spec.md](spec.md) (the design, as of commit c1344bc). Section numbers such as "R8" and "4.7" refer to the spec.
+Sources: [intent.md](intent.md) and [spec.md](spec.md) (the design, as of commit d04edeb). Section numbers such as "R8" and "4.7" refer to the spec.
 
 This plan has four sections: the files that change, the order of work in phases, the risks, and the proof that each phase is done.
 
@@ -76,7 +76,7 @@ The repo has no application code yet, so most rows are new files. The Phase colu
 | `README.md` | It is the course guide. `TECH_STACK.md` says to leave it as it is. |
 | `docs/intent.md`, `docs/TECH_STACK.md` | Agreed. They change only through a new intent. |
 | `docs/mockups/` | Reference only. Option D is the design. |
-| `AGENTS.md`, `.claude/` | No change planned. A Tests section was later added to `AGENTS.md` at the user's request (4bd2fb8). |
+| `AGENTS.md`, `.claude/` | No change planned. A Tests section was later added to `AGENTS.md` at the user's request (c6ec1b5). |
 
 ## 2. Order of work
 

@@ -37,16 +37,16 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 ## Done so far
 
 - Day 2 setup: Claude Code project settings (`.claude/settings.json`) with permission rules, the `frontend-design` plugin enabled, the Playwright MCP server (`.mcp.json`), and a project `brand` skill (`.claude/skills/brand/SKILL.md`).
-- Day 3 intent: `docs/intent.md` refined through an interview and committed on the `mvp` branch (f4ca2af).
-- Day 3 spec: `docs/spec.md` written from the intent and the tech stack, committed on the `mvp` branch (95c072a), then updated to follow option D (c1344bc).
-- Day 3 mockups: four dashboard and pipeline mockups in `docs/mockups/` (`option-a` to `option-d`), each with screenshots. Option D was chosen. Committed on the `mvp` branch (c1344bc).
-- Day 3 plan: `docs/plan.md` gives the files that change, the phases, the risks and the proof (tests), and maps every spec ID to a phase (e2af31e).
-- Day 3 build, 23 Nov 2026, Phases 0 to 9 of `docs/plan.md`. Committed on the `mvp` branch (4bd2fb8).
+- Day 3 intent: `docs/intent.md` refined through an interview and committed on the `mvp` branch (ca93cb7).
+- Day 3 spec: `docs/spec.md` written from the intent and the tech stack, committed on the `mvp` branch (ff11821), then updated to follow option D (d04edeb).
+- Day 3 mockups: four dashboard and pipeline mockups in `docs/mockups/` (`option-a` to `option-d`), each with screenshots. Option D was chosen. Committed on the `mvp` branch (d04edeb).
+- Day 3 plan: `docs/plan.md` gives the files that change, the phases, the risks and the proof (tests), and maps every spec ID to a phase (9f8f33c).
+- Day 3 build, 23 Nov 2026, Phases 0 to 9 of `docs/plan.md`. Committed on the `mvp` branch (c6ec1b5).
   - Backend (`backend/app/`): the six tables, the pure rules, the record, activity, pipeline and dashboard modules, the sample data and the reset command. No raw SQL.
   - Frontend (`frontend/src/`): the app shell, the Organizations, Contacts and Deals pages with their forms and detail views, the Pipeline board (mouse and keyboard), and the Dashboard as in option D.
   - Tests: 291 pytest tests, 100 Vitest tests and 59 Playwright tests (the journeys in plan 4.3, axe scans, the 1280 px layout check, the keyboard-only pass and the speed check), after the review fixes below. All pass on Mac with Chrome 157.0.8103.79 and Playwright 1.65.1 (pinned).
   - Speed (R22), measured by `performance.spec.ts`: every screen, including the three detail pages, shows its main content in under 0.25 s with the sample data and under 0.5 s with 500 deals and 1,000 contacts.
-  - `AGENTS.md` gained a Tests section: run `npm test` before calling a piece of work done, and how to run each part (4bd2fb8).
+  - `AGENTS.md` gained a Tests section: run `npm test` before calling a piece of work done, and how to run each part (c6ec1b5).
 - Day 3 review, 23 Nov 2026, against `docs/REVIEW.md`: 2 Important findings, both fixed and committed on the `mvp` branch with the policy itself.
   - Deleting a record from its own detail page asked the server for it again on the way back to the list. The 404 showed as a console error (criterion 8). The page now skips the deleted record's queries (`refreshAfterDelete` in `api.ts`). A Vitest test per page and an e2e journey per record type cover it.
   - This file said the build was not committed, and did not mention the `AGENTS.md` change.
@@ -63,8 +63,8 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - The database path keeps `?` and `%` as part of the file name.
   - The API refuses a Host other than `localhost` or `127.0.0.1` (DNS rebinding).
   - Docs and proof: `plan.md` and `spec.md` match the build (status, `httpx2`, `ui/Field.tsx`, the Dashboard's bar and funnel, `timeline_order`, the port variables, the link indexes, the restart test's database). New tests cover the refused-move rollback, the arrow-key announcement, the USD table headings and the detail pages' speed.
-- Day 3 merge, 23 Nov 2026: the `mvp` branch was merged into `main` (a fast-forward to 48b6733) and deleted, so the commits listed above are now on `main`.
-  - Ed's 11 commits from `origin/main` were then merged (909bc7e), with no conflicts. They change only `README.md`, three files in `course/` and `community_contributions/`, not the app.
+- Day 3 merge, 23 Nov 2026: the `mvp` branch was merged into `main` (a fast-forward to 293d1dc) and deleted, so the commits listed above are now on `main`.
+  - Ed's 11 commits from `origin/main` were then merged (b5ced4d), with no conflicts. They change only `README.md`, three files in `course/` and `community_contributions/`, not the app.
   - `npm test` on the merged `main`, 24 Nov 2026: all pass (Vitest 100, pytest 291, Playwright 59).
 
 ## Decisions made during the build
@@ -90,3 +90,9 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 - Judge each screen by eye against option D and the brand (criterion 7).
 - Check the keyboard announcements on the Pipeline with a screen reader on each operating system.
 - Turn off the Wi-Fi and check that the app still runs (R23). The e2e guard already fails any request to another host.
+
+## Ideas for later
+
+- Retain and grow relationships.
+- Automate administrative work.
+- Provide visibility into business performance.
