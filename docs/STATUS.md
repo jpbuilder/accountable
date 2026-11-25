@@ -63,6 +63,9 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - The database path keeps `?` and `%` as part of the file name.
   - The API refuses a Host other than `localhost` or `127.0.0.1` (DNS rebinding).
   - Docs and proof: `plan.md` and `spec.md` match the build (status, `httpx2`, `ui/Field.tsx`, the Dashboard's bar and funnel, `timeline_order`, the port variables, the link indexes, the restart test's database). New tests cover the refused-move rollback, the arrow-key announcement, the USD table headings and the detail pages' speed.
+- Day 3 merge, 23 Nov 2026: the `mvp` branch was merged into `main` (a fast-forward to 48b6733) and deleted, so the commits listed above are now on `main`.
+  - Ed's 11 commits from `origin/main` were then merged (909bc7e), with no conflicts. They change only `README.md`, three files in `course/` and `community_contributions/`, not the app.
+  - `npm test` on the merged `main`, 24 Nov 2026: all pass (Vitest 100, pytest 291, Playwright 59).
 
 ## Decisions made during the build
 
