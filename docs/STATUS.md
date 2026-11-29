@@ -83,6 +83,10 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - Fixes, with no rule weakened: `build_sample_data` split into helpers (the sample data is byte for byte the same); refs no longer read or written during render (`useEffectEvent`, lazy state); the delete dialog's state starts fresh on each open instead of being reset in an effect; the deal form's `submit` split into helpers; the backend's ty errors (a missing inserted id now raises a clear error).
   - Approved by the owner: a one-line jsx-a11y exception for the table's delegated link handler in `ui/Table.tsx` (spec decision 21), and the copy fix "Its 1 deal stays" when deleting a contact, with a test that fails without it.
   - Tests: Vitest 100 to 222, pytest 291 to 293. Frontend coverage 85/75/82/86% to 98/95/99/99% (statements, branches, functions, lines); backend 98%.
+- Day 4 hooks, 29 Nov 2026, on the `harness` branch (spec 4.12):
+  - A lefthook pre-commit hook (`lefthook.yml`): formats the staged files and stages them again, then lint, types and gitleaks. No tests. `npm install` installs it through the `prepare` script; lefthook's own install script is left unapproved (STANDARDS.md 10).
+  - A Claude Code Stop hook that runs `npm run check:quick` and sends a failure back once, and a PreToolUse hook that blocks edits to `.env` (`.claude/hooks/`, registered in `.claude/settings.json`).
+  - Tested: the pre-commit hook on staged test files (formatted and staged again; a lint error stops it), its gitleaks command in a throwaway repo (a staged fake token fails it); the Stop hook with a failing check, a passing one and `stop_hook_active`; the `.env` hook with 12 sample tool calls and two live attempts.
 
 ## Decisions made during the build
 

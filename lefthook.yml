@@ -1,0 +1,21 @@
+# Git hooks (docs/spec.md 4.12). `npm install` installs them through the `prepare` script.
+# The pre-commit hook formats the staged files, then runs lint, types and the secret scan.
+# It skips the tests so it stays quick: `npm run check` runs them.
+pre-commit:
+  piped: true # in order, and stop at the first failure
+  jobs:
+    - name: format frontend
+      root: frontend/
+      glob: '*.{ts,tsx,js,jsx,json,css,html,md}'
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: format backend
+      glob: 'backend/**/*.py'
+      run: uv run ruff format {staged_files}
+      stage_fixed: true
+    - name: lint
+      run: npm run lint
+    - name: types
+      run: npm run typecheck
+    - name: secrets
+      run: gitleaks git --pre-commit --staged --redact --no-banner .

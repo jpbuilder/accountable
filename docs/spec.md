@@ -238,6 +238,8 @@ package.json              npm scripts; workspace: frontend
 pyproject.toml, uv.lock   Python project at the repo root (TECH_STACK.md), with the ruff, ty and coverage settings
 .gitleaks.toml           the secret scan: gitleaks' default rules, with the git-ignored .env allowed
 AGENTS.md                 instructions for coding agents
+lefthook.yml              the git pre-commit hook (4.12)
+.claude/                  Claude Code project settings, the brand skill and the agent hooks (4.12)
 frontend/                 React app
   src/
     App.tsx               routes, one table of paths
@@ -565,8 +567,15 @@ Reset (R19) replaces all of this. A larger profile, with 500 deals and 1,000 con
 | `npm run lint` | Prettier and ESLint on the frontend, `ruff format --check` and `ruff check` on the backend. ESLint's `complexity` rule and ruff's C901 rule allow at most 15 per function. |
 | `npm run typecheck` | `tsc` on the frontend and `ty check --error-on-warning` on the backend. |
 | `npm run check:secrets` | gitleaks across the git history and across the files in the repo folder, allowing the git-ignored `.env` and skipping installed packages, caches and local databases (`.gitleaks.toml`). |
+| `npm install` (hooks) | Its `prepare` script runs `lefthook install`, which installs the pre-commit hook. |
 | `npm run format` | Fixes the formatting: Prettier on the frontend, `ruff format` and ruff's safe fixes on the backend. |
 | `npm run seed` | Asks for confirmation, then replaces all data with the sample data. `-- --yes` skips the question. `-- --yes --profile large` loads the large profile (4.11). |
+
+Hooks:
+
+- **Pre-commit (lefthook, `lefthook.yml`):** formats the staged files with Prettier and ruff and stages them again, then runs `npm run lint`, `npm run typecheck` and gitleaks on the staged changes. It skips the tests so it stays quick. `git commit --no-verify` skips it; CI does not.
+- **Claude Code Stop hook (`.claude/hooks/check-on-stop.sh`):** when the agent finishes a turn, it runs `npm run check:quick` and sends any failure back to the agent to fix. It blocks once: when the agent is already continuing because of the hook, it lets it stop.
+- **Claude Code PreToolUse hook (`.claude/hooks/block-env-edit.sh`):** blocks any edit to `.env` or `.env.*` (not `.env.example`), by the file tools or by a Bash command that writes to one.
 
 Prerequisites: Node.js 24 or later (26 is the current LTS), uv, Google Chrome for the end-to-end tests, and gitleaks for `npm run check`. uv installs Python 3.12 if it is missing; `.python-version` names the version. The first `npm run dev` installs the Python packages through `uv run`.
 
