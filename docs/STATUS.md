@@ -87,6 +87,7 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - A lefthook pre-commit hook (`lefthook.yml`): formats the staged files and stages them again, then lint, types and gitleaks. No tests. `npm install` installs it through the `prepare` script; lefthook's own install script is left unapproved (STANDARDS.md 10).
   - A Claude Code Stop hook that runs `npm run check:quick` and sends a failure back once, and a PreToolUse hook that blocks edits to `.env` (`.claude/hooks/`, registered in `.claude/settings.json`).
   - Tested: the pre-commit hook on staged test files (formatted and staged again; a lint error stops it), its gitleaks command in a throwaway repo (a staged fake token fails it); the Stop hook with a failing check, a passing one and `stop_hook_active`; the `.env` hook with 12 sample tool calls and two live attempts.
+- Day 4 CI, 29 Nov 2026, on the `harness` branch: `.github/workflows/ci.yml`, one job named `check` (spec 4.12). gitleaks 8.30.1 runs first, then `npm run check`; the Playwright HTML report (new, in `e2e/.tmp/playwright-report/`) is uploaded when a run fails. Actions: checkout v7, setup-node v7, setup-uv v10.4.0, upload-artifact v7. Not yet run on GitHub.
 
 ## Decisions made during the build
 

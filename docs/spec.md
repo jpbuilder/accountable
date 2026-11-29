@@ -239,6 +239,7 @@ pyproject.toml, uv.lock   Python project at the repo root (TECH_STACK.md), with 
 .gitleaks.toml           the secret scan: gitleaks' default rules, with the git-ignored .env allowed
 AGENTS.md                 instructions for coding agents
 lefthook.yml              the git pre-commit hook (4.12)
+.github/workflows/ci.yml  CI: the secret scan, then npm run check, on every push (4.12)
 .claude/                  Claude Code project settings, the brand skill and the agent hooks (4.12)
 frontend/                 React app
   src/
@@ -574,6 +575,7 @@ Reset (R19) replaces all of this. A larger profile, with 500 deals and 1,000 con
 Hooks:
 
 - **Pre-commit (lefthook, `lefthook.yml`):** formats the staged files with Prettier and ruff and stages them again, then runs `npm run lint`, `npm run typecheck` and gitleaks on the staged changes. It skips the tests so it stays quick. `git commit --no-verify` skips it; CI does not.
+- **CI (`.github/workflows/ci.yml`):** one job, `check`, on every push to any branch, with no secrets. It installs gitleaks (a pinned release, checked against its checksums) and scans the whole history and the files first, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, runs `npm ci` and `npm run check`, with the Google Chrome already on GitHub's runner. If the run fails, it uploads the Playwright HTML report and test results (`e2e/.tmp/playwright-report/`, `e2e/.tmp/test-results/`).
 - **Claude Code Stop hook (`.claude/hooks/check-on-stop.sh`):** when the agent finishes a turn, it runs `npm run check:quick` and sends any failure back to the agent to fix. It blocks once: when the agent is already continuing because of the hook, it lets it stop.
 - **Claude Code PreToolUse hook (`.claude/hooks/block-env-edit.sh`):** blocks any edit to `.env` or `.env.*` (not `.env.example`), by the file tools or by a Bash command that writes to one.
 
