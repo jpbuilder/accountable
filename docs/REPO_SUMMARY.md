@@ -19,7 +19,7 @@ The course project is Accountable. Accountable is a business management system. 
 
 | Path | Contents |
 |---|---|
-| `docs/` | Project documents: [intent.md](intent.md), [TECH_STACK.md](TECH_STACK.md), [STATUS.md](STATUS.md) |
+| `docs/` | Project documents: [intent.md](changes/mvp/intent.md), [TECH_STACK.md](TECH_STACK.md), [STATUS.md](STATUS.md) |
 | `AGENTS.md` | Instructions that the coding agent reads at the start of each session |
 | `.claude/` | Claude Code settings and the `brand` skill |
 | `.mcp.json` | Playwright MCP server, version 0.0.86 |
@@ -29,7 +29,7 @@ The course project is Accountable. Accountable is a business management system. 
 
 ## 4. What Accountable must do
 
-Source: [docs/intent.md](intent.md).
+Source: [docs/intent.md](changes/mvp/intent.md), now in `docs/changes/mvp/`.
 
 - One salesperson uses Accountable on their own computer. The sales team joins later.
 - Five sections: Dashboard, Organizations, Contacts, Deals, Pipeline.

@@ -1,4 +1,4 @@
-The MVP is built from `docs/plan.md`, Phases 0 to 9. Every automated test passes on Mac. Phase 10 (the brand check and the manual sign-off on Mac, Linux and Windows) is still to do.
+The MVP is built from `docs/changes/mvp/plan.md`, Phases 0 to 9. Every automated test passes on Mac. Phase 10 (the brand check and the manual sign-off on Mac, Linux and Windows) is still to do.
 
 ## How to run Accountable
 
@@ -37,11 +37,11 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 ## Done so far
 
 - Day 2 setup: Claude Code project settings (`.claude/settings.json`) with permission rules, the `frontend-design` plugin enabled, the Playwright MCP server (`.mcp.json`), and a project `brand` skill (`.claude/skills/brand/SKILL.md`).
-- Day 3 intent: `docs/intent.md` refined through an interview and committed on the `mvp` branch (ca93cb7).
+- Day 3 intent: `docs/intent.md` (now `docs/changes/mvp/intent.md`) refined through an interview and committed on the `mvp` branch (ca93cb7).
 - Day 3 spec: `docs/spec.md` written from the intent and the tech stack, committed on the `mvp` branch (ff11821), then updated to follow option D (d04edeb).
 - Day 3 mockups: four dashboard and pipeline mockups in `docs/mockups/` (`option-a` to `option-d`), each with screenshots. Option D was chosen. Committed on the `mvp` branch (d04edeb).
-- Day 3 plan: `docs/plan.md` gives the files that change, the phases, the risks and the proof (tests), and maps every spec ID to a phase (9f8f33c).
-- Day 3 build, 23 Nov 2026, Phases 0 to 9 of `docs/plan.md`. Committed on the `mvp` branch (c6ec1b5).
+- Day 3 plan: `docs/plan.md` (now `docs/changes/mvp/plan.md`) gives the files that change, the phases, the risks and the proof (tests), and maps every spec ID to a phase (9f8f33c).
+- Day 3 build, 23 Nov 2026, Phases 0 to 9 of the plan. Committed on the `mvp` branch (c6ec1b5).
   - Backend (`backend/app/`): the six tables, the pure rules, the record, activity, pipeline and dashboard modules, the sample data and the reset command. No raw SQL.
   - Frontend (`frontend/src/`): the app shell, the Organizations, Contacts and Deals pages with their forms and detail views, the Pipeline board (mouse and keyboard), and the Dashboard as in option D.
   - Tests: 291 pytest tests, 100 Vitest tests and 59 Playwright tests (the journeys in plan 4.3, axe scans, the 1280 px layout check, the keyboard-only pass and the speed check), after the review fixes below. All pass on Mac with Chrome 157.0.8103.79 and Playwright 1.65.1 (pinned).
@@ -67,6 +67,14 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - Ed's 11 commits from `origin/main` were then merged (b5ced4d), with no conflicts. They change only `README.md`, three files in `course/` and `community_contributions/`, not the app.
   - `npm test` on the merged `main`, 24 Nov 2026: all pass (Vitest 100, pytest 291, Playwright 59).
 - Day 3 finish, 24 Nov 2026: ideas for later recorded below, and `main` pushed to the fork, `jpengx18/accountable` (remote `fork`). Sharing the documents in a pull request is optional and was skipped.
+- Day 4 docs, 26 Nov 2026, on the `harness` branch. No code changed.
+  - `docs/intent.md` and `docs/plan.md` moved to `docs/changes/mvp/`. Each change now has a folder `docs/changes/<branch name>/` with its own intent and plan.
+  - `docs/spec.md` rewritten to describe the product as it is today, and to be the authority over any change's intent. It now has the problem statement, a "Not in Accountable yet" list, the acceptance criteria (section 6), the end-to-end journeys (4.13), and the details from "Decisions made during the build" below. The R, section and decision numbers are unchanged, because the code refers to them.
+  - `AGENTS.md`: read `docs/spec.md` first, and only the current branch's change folder. `docs/REVIEW.md`: a pass that flags code `docs/spec.md` doesn't describe, and the plan's new path.
+  - `npm test`: all pass (Vitest 100, pytest 291, Playwright 59).
+- Day 4 standards, 28 Nov 2026, on the `harness` branch: `docs/STANDARDS.md`, written by the project owner. `AGENTS.md` points to it, and `docs/REVIEW.md` has a pass that checks each change against it.
+  - Revised at the owner's request: tool names from outside this project removed; ADRs and README edits replaced by spec section 5 and "leave `README.md` as it is"; the sections on AI features, regulated healthcare, infrastructure, observability and adoption removed; a "Rules for this repository" section added from `TECH_STACK.md` and the spec, plus a test that fails without the fix for every bug fix. The AI section can come back with the AI Copilot in Week 2.
+  - `npm test`: all pass (100, 291, 59).
 
 ## Decisions made during the build
 

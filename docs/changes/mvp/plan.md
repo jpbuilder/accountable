@@ -2,7 +2,7 @@
 
 Status: built. Phases 0 to 9 are done and committed on the `mvp` branch (c6ec1b5), with fixes from the 23 Nov 2026 review. Phase 10 is still to do; see `STATUS.md`.
 Date: 23 Nov 2026
-Sources: [intent.md](intent.md) and [spec.md](spec.md) (the design, as of commit d04edeb). Section numbers such as "R8" and "4.7" refer to the spec.
+Sources: [intent.md](intent.md) and [spec.md](../../spec.md) (the design, as of commit d04edeb). Section numbers such as "R8" and "4.7" refer to the spec.
 
 This plan has four sections: the files that change, the order of work in phases, the risks, and the proof that each phase is done.
 
