@@ -10,6 +10,7 @@ Read `docs/spec.md` first. It describes the whole product as it stands today.
 - `docs/TECH_STACK.md`: the stack
 - `docs/STATUS.md`: what's done so far
 - `docs/REVIEW.md`: the review policy
+- `docs/IMPROVE.md`: improving the harness. Follow it at Deploy, after the review fixes and before the merge
 
 Each change has its own folder, `docs/changes/<branch name>/`, named after its git branch, with its `intent.md` and `plan.md`. Read only the folder for the current branch (`git branch --show-current`). The other folders are records of past changes, such as `docs/changes/mvp/` for the first build. Don't read them unless asked.
 

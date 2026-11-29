@@ -88,6 +88,7 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - A Claude Code Stop hook that runs `npm run check:quick` and sends a failure back once, and a PreToolUse hook that blocks edits to `.env` (`.claude/hooks/`, registered in `.claude/settings.json`).
   - Tested: the pre-commit hook on staged test files (formatted and staged again; a lint error stops it), its gitleaks command in a throwaway repo (a staged fake token fails it); the Stop hook with a failing check, a passing one and `stop_hook_active`; the `.env` hook with 12 sample tool calls and two live attempts.
 - Day 4 CI, 29 Nov 2026, on the `harness` branch: `.github/workflows/ci.yml`, one job named `check` (spec 4.12). gitleaks 8.30.1 runs first, then `npm run check`; the Playwright HTML report (new, in `e2e/.tmp/playwright-report/`) is uploaded when a run fails. Actions: checkout v7, setup-node v7, setup-uv v10.4.0, upload-artifact v7. The first run on the fork, for d13497a, passed in about 3.5 minutes.
+- Day 4 improve, 29 Nov 2026, on the `harness` branch: `docs/IMPROVE.md`, the step that improves the harness after each change's review fixes and before its merge. `AGENTS.md` points to it.
 
 ## Decisions made during the build
 

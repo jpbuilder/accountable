@@ -281,6 +281,7 @@ docs/
   STATUS.md               how to run the app, and what's done so far
   STANDARDS.md            how code is written in this repo
   REVIEW.md               the review policy
+  IMPROVE.md              improving the harness, at Deploy before the merge
   changes/<branch name>/  each change's intent.md and plan.md, such as changes/mvp/ for the first build
   mockups/                the four design mockups (decision 19)
 ```
