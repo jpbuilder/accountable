@@ -24,7 +24,9 @@ def make_deal(client, name="Depot software", stage="new", value_cents=1_000_000,
 
 
 def make_activity(client, description="Called about the quote", type="call", **fields):
-    response = client.post("/api/activities", json={"type": type, "description": description, **fields})
+    response = client.post(
+        "/api/activities", json={"type": type, "description": description, **fields}
+    )
     assert response.status_code == 201, response.text
     return response.json()
 

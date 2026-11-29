@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, Deal } from './api';
-import { describeLocation, keyboardTarget, locate, moveCard, projectedLocation, withTotals } from './board';
+import {
+  describeLocation,
+  emptyBoard,
+  findDeal,
+  keyboardTarget,
+  locate,
+  moveCard,
+  projectedLocation,
+  withTotals,
+} from './board';
 import { STAGES, type Stage } from './format';
 
 const TODAY = '2026-11-23';
 
-function deal(id: number, stage: Stage, value_cents: number, probability: number, close_date = '2027-01-15'): Deal {
+function deal(
+  id: number,
+  stage: Stage,
+  value_cents: number,
+  probability: number,
+  close_date = '2027-01-15',
+): Deal {
   return {
     id,
     name: `Deal ${id}`,
@@ -36,8 +51,10 @@ function makeBoard(layout: Partial<Record<Stage, Deal[]>>): Board {
   );
 }
 
-const names = (board: Board, stage: Stage) => board.columns.find((c) => c.stage === stage)!.deals.map((d) => d.id);
-const positions = (board: Board, stage: Stage) => board.columns.find((c) => c.stage === stage)!.deals.map((d) => d.position);
+const names = (board: Board, stage: Stage) =>
+  board.columns.find((c) => c.stage === stage)!.deals.map((d) => d.id);
+const positions = (board: Board, stage: Stage) =>
+  board.columns.find((c) => c.stage === stage)!.deals.map((d) => d.position);
 const column = (board: Board, stage: Stage) => board.columns.find((c) => c.stage === stage)!;
 
 function sample() {
@@ -79,11 +96,27 @@ describe('moveCard (4.9)', () => {
   it('recounts the totals and expected revenue at once', () => {
     const before = sample();
     // New: 100 + 200 + 300; Qualified: 1,000 + 2,000.
-    expect(before.open_totals).toEqual({ count: 5, value_cents: 15_000_00, expected_revenue_cents: 3_600_00 });
+    expect(before.open_totals).toEqual({
+      count: 5,
+      value_cents: 15_000_00,
+      expected_revenue_cents: 3_600_00,
+    });
     const board = moveCard(before, 3, 'won', 0, { today: TODAY });
-    expect(column(board, 'new').totals).toEqual({ count: 2, value_cents: 3_000_00, expected_revenue_cents: 300_00 });
-    expect(column(board, 'won').totals).toEqual({ count: 2, value_cents: 12_000_00, expected_revenue_cents: 12_000_00 });
-    expect(board.open_totals).toEqual({ count: 4, value_cents: 12_000_00, expected_revenue_cents: 3_300_00 });
+    expect(column(board, 'new').totals).toEqual({
+      count: 2,
+      value_cents: 3_000_00,
+      expected_revenue_cents: 300_00,
+    });
+    expect(column(board, 'won').totals).toEqual({
+      count: 2,
+      value_cents: 12_000_00,
+      expected_revenue_cents: 12_000_00,
+    });
+    expect(board.open_totals).toEqual({
+      count: 4,
+      value_cents: 12_000_00,
+      expected_revenue_cents: 3_300_00,
+    });
   });
 
   it('sets the close date to today for Won and Lost', () => {
@@ -133,12 +166,24 @@ describe('where a card lands', () => {
   it('over a card in another column, before it, or after it when below', () => {
     const board = sample();
     expect(projectedLocation(board, 1, 5)).toEqual({ stage: 'qualified', index: 1, count: 3 });
-    expect(projectedLocation(board, 1, 5, true)).toEqual({ stage: 'qualified', index: 2, count: 3 });
+    expect(projectedLocation(board, 1, 5, true)).toEqual({
+      stage: 'qualified',
+      index: 2,
+      count: 3,
+    });
   });
 
   it('over a column, at its end', () => {
-    expect(projectedLocation(sample(), 1, 'column-proposal')).toEqual({ stage: 'proposal', index: 0, count: 1 });
-    expect(projectedLocation(sample(), 1, 'column-new')).toEqual({ stage: 'new', index: 2, count: 3 });
+    expect(projectedLocation(sample(), 1, 'column-proposal')).toEqual({
+      stage: 'proposal',
+      index: 0,
+      count: 1,
+    });
+    expect(projectedLocation(sample(), 1, 'column-new')).toEqual({
+      stage: 'new',
+      index: 2,
+      count: 3,
+    });
   });
 
   it('over a card in its own column, at that card', () => {
@@ -167,5 +212,48 @@ describe('keyboard moves (R15)', () => {
     expect(keyboardTarget(board, 4, 'ArrowLeft')).toEqual({ stage: 'new', index: 0 });
     expect(keyboardTarget(board, 1, 'ArrowLeft')).toBeNull();
     expect(keyboardTarget(sample(), 6, 'ArrowRight')).toEqual({ stage: 'lost', index: 0 });
+  });
+});
+
+describe('a card that is not on the board', () => {
+  it('has no place and no deal', () => {
+    expect(locate(sample(), 99)).toBeNull();
+    expect(findDeal(sample(), 99)).toBeNull();
+    expect(findDeal(sample(), 5)?.name).toBe('Deal 5');
+  });
+
+  it('leaves the board as it was when moved', () => {
+    const board = sample();
+    expect(moveCard(board, 99, 'won', 0, { today: TODAY })).toBe(board);
+  });
+
+  it('has nowhere to land and no keyboard target', () => {
+    expect(projectedLocation(sample(), 99, 'column-won')).toBeNull();
+    expect(projectedLocation(sample(), 99, 5)).toBeNull();
+    expect(keyboardTarget(sample(), 99, 'ArrowRight')).toBeNull();
+  });
+
+  it('a card over a card that is not on the board has nowhere to land', () => {
+    expect(projectedLocation(sample(), 1, 99)).toBeNull();
+  });
+});
+
+describe('a board without the target column', () => {
+  it('leaves the board as it was when a card moves there', () => {
+    const board = sample();
+    const partial = { ...board, columns: board.columns.filter((c) => c.stage !== 'won') };
+    expect(moveCard(partial, 1, 'won', 0, { today: TODAY })).toBe(partial);
+  });
+});
+
+describe('emptyBoard', () => {
+  it('has the six columns in order, with no deals and zero totals', () => {
+    const board = emptyBoard();
+    expect(board.columns.map((c) => c.stage)).toEqual(STAGES);
+    for (const item of board.columns) {
+      expect(item.deals).toEqual([]);
+      expect(item.totals).toEqual({ count: 0, value_cents: 0, expected_revenue_cents: 0 });
+    }
+    expect(board.open_totals).toEqual({ count: 0, value_cents: 0, expected_revenue_cents: 0 });
   });
 });

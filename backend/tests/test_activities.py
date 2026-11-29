@@ -2,9 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
-import pytest
 
 from app.crm.tables import activities
 from tests.helpers import errors_by_field, make_activity, make_contact, make_deal
@@ -12,7 +12,9 @@ from tests.helpers import errors_by_field, make_activity, make_contact, make_dea
 
 def test_log_on_a_contact(client):
     contact = make_contact(client)
-    activity = make_activity(client, contact_id=contact["id"], type="email", description="Sent the quote")
+    activity = make_activity(
+        client, contact_id=contact["id"], type="email", description="Sent the quote"
+    )
     assert activity["contact_id"] == contact["id"] and activity["deal_id"] is None
     assert activity["type"] == "email"
     assert activity["follow_up_date"] is None and activity["is_done"] is False
@@ -37,7 +39,12 @@ def test_exactly_one_of_contact_or_deal(client):
     deal = make_deal(client)
     both = client.post(
         "/api/activities",
-        json={"type": "note", "description": "x", "contact_id": contact["id"], "deal_id": deal["id"]},
+        json={
+            "type": "note",
+            "description": "x",
+            "contact_id": contact["id"],
+            "deal_id": deal["id"],
+        },
     )
     assert "contact_id" in errors_by_field(both)
     neither = client.post("/api/activities", json={"type": "note", "description": "x"})
@@ -46,13 +53,17 @@ def test_exactly_one_of_contact_or_deal(client):
 
 def test_the_check_constraint_backs_this_up(engine):
     now = "2026-11-23T09:00:00Z"
-    with pytest.raises(IntegrityError):
-        with engine.begin() as conn:
-            conn.execute(
-                insert(activities).values(
-                    type="note", description="x", occurred_at=now, is_done=False, created_at=now, updated_at=now
-                )
+    with pytest.raises(IntegrityError), engine.begin() as conn:
+        conn.execute(
+            insert(activities).values(
+                type="note",
+                description="x",
+                occurred_at=now,
+                is_done=False,
+                created_at=now,
+                updated_at=now,
             )
+        )
 
 
 def test_the_record_must_exist(client):
@@ -70,7 +81,12 @@ def test_edit(client):
     earlier = "2026-11-01T10:30:00Z"
     body = client.patch(
         f"/api/activities/{activity['id']}",
-        json={"type": "note", "description": "  Rewritten ", "occurred_at": earlier, "follow_up_date": "2026-11-25"},
+        json={
+            "type": "note",
+            "description": "  Rewritten ",
+            "occurred_at": earlier,
+            "follow_up_date": "2026-11-25",
+        },
     ).json()
     assert body["type"] == "note"
     assert body["description"] == "Rewritten"
@@ -99,10 +115,14 @@ def test_done_only_means_something_with_a_follow_up_date(client):
     contact = make_contact(client)
     no_date = make_activity(client, contact_id=contact["id"], is_done=True)
     assert no_date["is_done"] is False
-    with_date = make_activity(client, contact_id=contact["id"], follow_up_date="2026-11-24", is_done=True)
+    with_date = make_activity(
+        client, contact_id=contact["id"], follow_up_date="2026-11-24", is_done=True
+    )
     assert with_date["is_done"] is True
     # Clearing the follow-up date clears done as well.
-    cleared = client.patch(f"/api/activities/{with_date['id']}", json={"follow_up_date": None}).json()
+    cleared = client.patch(
+        f"/api/activities/{with_date['id']}", json={"follow_up_date": None}
+    ).json()
     assert cleared["follow_up_date"] is None and cleared["is_done"] is False
 
 
@@ -110,13 +130,17 @@ def test_delete(client):
     contact = make_contact(client)
     activity = make_activity(client, contact_id=contact["id"])
     assert client.delete(f"/api/activities/{activity['id']}").status_code == 204
-    assert client.delete(f"/api/activities/{activity['id']}").json() == {"detail": "Activity not found."}
-    assert client.patch(f"/api/activities/{activity['id']}", json={"is_done": True}).status_code == 404
+    assert client.delete(f"/api/activities/{activity['id']}").json() == {
+        "detail": "Activity not found."
+    }
+    assert (
+        client.patch(f"/api/activities/{activity['id']}", json={"is_done": True}).status_code == 404
+    )
 
 
 def test_edit_refuses_an_empty_description(client):
     contact = make_contact(client)
     activity = make_activity(client, contact_id=contact["id"])
-    assert errors_by_field(client.patch(f"/api/activities/{activity['id']}", json={"description": None})) == {
-        "description": "Enter a description."
-    }
+    assert errors_by_field(
+        client.patch(f"/api/activities/{activity['id']}", json={"description": None})
+    ) == {"description": "Enter a description."}

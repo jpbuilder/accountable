@@ -68,14 +68,20 @@ def get_dashboard(engine: Engine, today: date) -> dict:
     window_end = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
 
     with engine.connect() as conn:
-        rows = conn.execute(
-            select(deals.c.stage, deals.c.value_cents, deals.c.probability, deals.c.close_date)
-        ).mappings().all()
+        rows = (
+            conn.execute(
+                select(deals.c.stage, deals.c.value_cents, deals.c.probability, deals.c.close_date)
+            )
+            .mappings()
+            .all()
+        )
         follow_ups = _follow_ups(conn, today)
         recent = recent_entries(conn, limit=10)
 
-    by_month = {f"{year:04d}-{month:02d}": {"revenue_cents": 0, "deals_won": 0} for year, month in months}
-    stage_counts = {stage: 0 for stage in rules.STAGE_ORDER}
+    by_month = {
+        f"{year:04d}-{month:02d}": {"revenue_cents": 0, "deals_won": 0} for year, month in months
+    }
+    stage_counts: dict[str, int] = {stage: 0 for stage in rules.STAGE_ORDER}
     open_by_stage = {stage: {"count": 0, "value_cents": 0} for stage in rules.OPEN_STAGES}
     open_value = open_expected = open_count = 0
 
@@ -104,7 +110,9 @@ def get_dashboard(engine: Engine, today: date) -> dict:
         "expected_revenue": {"value_cents": open_expected, "count": open_count},
         "months": [{"month": key, **value} for key, value in by_month.items()],
         "open_by_stage": [{"stage": stage, **open_by_stage[stage]} for stage in rules.OPEN_STAGES],
-        "funnel": [{"stage": stage, "count": count} for stage, count in rules.funnel_counts(stage_counts)],
+        "funnel": [
+            {"stage": stage, "count": count} for stage, count in rules.funnel_counts(stage_counts)
+        ],
         "follow_ups": follow_ups,
         "recent": recent,
     }

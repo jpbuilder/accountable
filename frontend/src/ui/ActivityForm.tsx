@@ -22,21 +22,41 @@ interface ActivityFormProps {
 
 const TYPES: ActivityType[] = ['note', 'call', 'email'];
 
-export function ActivityForm({ open, onClose, target, activity, now = () => new Date() }: ActivityFormProps) {
+export function ActivityForm({
+  open,
+  onClose,
+  target,
+  activity,
+  now = () => new Date(),
+}: ActivityFormProps) {
   return (
     <Dialog open={open} title={activity ? 'Edit activity' : 'Log activity'} onClose={onClose}>
-      <ActivityFields key={activity?.id ?? 'new'} onClose={onClose} target={target} activity={activity} now={now} />
+      <ActivityFields
+        key={activity?.id ?? 'new'}
+        onClose={onClose}
+        target={target}
+        activity={activity}
+        now={now}
+      />
     </Dialog>
   );
 }
 
-function ActivityFields({ onClose, target, activity, now }: Omit<ActivityFormProps, 'open'> & { now: () => Date }) {
+function ActivityFields({
+  onClose,
+  target,
+  activity,
+  now,
+}: Omit<ActivityFormProps, 'open'> & { now: () => Date }) {
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
-  const initialWhen = useRef(activity ? toLocalInput(new Date(activity.occurred_at)) : toLocalInput(now()));
+  // Fixed on first render, so a save can tell whether the time was changed (only then is it sent).
+  const [initialWhen] = useState(() =>
+    activity ? toLocalInput(new Date(activity.occurred_at)) : toLocalInput(now()),
+  );
   const [type, setType] = useState<ActivityType>(activity?.type ?? 'note');
   const [description, setDescription] = useState(activity?.description ?? '');
-  const [when, setWhen] = useState(initialWhen.current);
+  const [when, setWhen] = useState(initialWhen);
   const [followUp, setFollowUp] = useState(activity?.follow_up_date ?? '');
   const [done, setDone] = useState(activity?.is_done ?? false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -70,7 +90,7 @@ function ActivityFields({ onClose, target, activity, now }: Omit<ActivityFormPro
       follow_up_date: followUp || null,
       is_done: followUp ? done : false,
     };
-    if (!activity || when !== initialWhen.current) body.occurred_at = fromLocalInput(when);
+    if (!activity || when !== initialWhen) body.occurred_at = fromLocalInput(when);
     setBusy(true);
     try {
       if (activity) await api.updateActivity(activity.id, body);
@@ -95,26 +115,61 @@ function ActivityFields({ onClose, target, activity, now }: Omit<ActivityFormPro
           <div className="radio-row">
             {TYPES.map((value) => (
               <label key={value}>
-                <input type="radio" name="activity-type" value={value} checked={type === value} onChange={() => setType(value)} />
+                <input
+                  type="radio"
+                  name="activity-type"
+                  value={value}
+                  checked={type === value}
+                  onChange={() => setType(value)}
+                />
                 {ACTIVITY_LABELS[value]}
               </label>
             ))}
           </div>
         </fieldset>
         <Field label="Description" error={errors.description} className="wide">
-          {(control) => <textarea {...control} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />}
+          {(control) => (
+            <textarea
+              {...control}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={2000}
+            />
+          )}
         </Field>
         <Field label="When it happened" error={errors.occurred_at}>
           {(control) => (
-            <input {...control} type="datetime-local" value={when} max={toLocalInput(now())} onChange={(e) => setWhen(e.target.value)} />
+            <input
+              {...control}
+              type="datetime-local"
+              value={when}
+              max={toLocalInput(now())}
+              onChange={(e) => setWhen(e.target.value)}
+            />
           )}
         </Field>
-        <Field label="Follow-up date" error={errors.follow_up_date} hint="Optional. Shows on the Dashboard until done.">
-          {(control) => <input {...control} type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />}
+        <Field
+          label="Follow-up date"
+          error={errors.follow_up_date}
+          hint="Optional. Shows on the Dashboard until done."
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="date"
+              value={followUp}
+              onChange={(e) => setFollowUp(e.target.value)}
+            />
+          )}
         </Field>
         {followUp && (
           <div className="field check-field wide">
-            <input id="activity-done" type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
+            <input
+              id="activity-done"
+              type="checkbox"
+              checked={done}
+              onChange={(e) => setDone(e.target.checked)}
+            />
             <label htmlFor="activity-done">Follow-up done</label>
           </div>
         )}

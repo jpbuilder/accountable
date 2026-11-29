@@ -16,6 +16,7 @@ import argparse
 import calendar
 import random
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -30,7 +31,14 @@ from app.db import create_tables, database_path, make_engine, utc_timestamp, wri
 SAMPLE_DATA_FLAG = "sample_data_loaded"
 RANDOM_SEED = 20261123
 
-INDUSTRIES = ("Software", "Manufacturing", "Retail", "Healthcare", "Logistics", "Professional services")
+INDUSTRIES = (
+    "Software",
+    "Manufacturing",
+    "Retail",
+    "Healthcare",
+    "Logistics",
+    "Professional services",
+)
 
 # 20 invented organizations for the default profile, with their industry.
 ORGANIZATIONS = [
@@ -57,11 +65,56 @@ ORGANIZATIONS = [
 ]
 
 _ORG_PREFIXES = [
-    "Amber", "Ash", "Beacon", "Birch", "Blackwater", "Bramble", "Cedar", "Clearwater", "Cobalt", "Crest",
-    "Dale", "Eastwick", "Elm", "Falcon", "Fox", "Glen", "Granite", "Hawthorn", "Heron", "Holly", "Iris",
-    "Juniper", "Kingfisher", "Larch", "Linden", "Maple", "Meadow", "Moss", "Nettle", "Oriel", "Osprey",
-    "Pebble", "Quarry", "Raven", "Redwood", "Rowan", "Saffron", "Silver", "Slate", "Sorrel", "Stone",
-    "Teal", "Thistle", "Umber", "Vale", "Westbrook", "Willow", "Wren", "Yarrow", "Zephyr",
+    "Amber",
+    "Ash",
+    "Beacon",
+    "Birch",
+    "Blackwater",
+    "Bramble",
+    "Cedar",
+    "Clearwater",
+    "Cobalt",
+    "Crest",
+    "Dale",
+    "Eastwick",
+    "Elm",
+    "Falcon",
+    "Fox",
+    "Glen",
+    "Granite",
+    "Hawthorn",
+    "Heron",
+    "Holly",
+    "Iris",
+    "Juniper",
+    "Kingfisher",
+    "Larch",
+    "Linden",
+    "Maple",
+    "Meadow",
+    "Moss",
+    "Nettle",
+    "Oriel",
+    "Osprey",
+    "Pebble",
+    "Quarry",
+    "Raven",
+    "Redwood",
+    "Rowan",
+    "Saffron",
+    "Silver",
+    "Slate",
+    "Sorrel",
+    "Stone",
+    "Teal",
+    "Thistle",
+    "Umber",
+    "Vale",
+    "Westbrook",
+    "Willow",
+    "Wren",
+    "Yarrow",
+    "Zephyr",
 ]
 _ORG_SUFFIXES = {
     "Software": ["Software", "Systems", "Labs", "Digital", "Data"],
@@ -73,28 +126,139 @@ _ORG_SUFFIXES = {
 }
 
 _FIRST_NAMES = [
-    "Priya", "Owen", "Ana", "Ben", "Chloe", "Daniel", "Elena", "Farid", "Grace", "Hugo", "Isla", "Jonah",
-    "Keiko", "Liam", "Maya", "Nikhil", "Olivia", "Pavel", "Quinn", "Rosa", "Samir", "Tara", "Umar",
-    "Vera", "Wes", "Ximena", "Yusuf", "Zara", "Aisha", "Bruno", "Carmen", "Dev", "Esme", "Felix",
-    "Gemma", "Hamza", "Ines", "Jack", "Kira", "Leon", "Mei", "Noah", "Orla", "Pedro", "Ruth", "Sean",
+    "Priya",
+    "Owen",
+    "Ana",
+    "Ben",
+    "Chloe",
+    "Daniel",
+    "Elena",
+    "Farid",
+    "Grace",
+    "Hugo",
+    "Isla",
+    "Jonah",
+    "Keiko",
+    "Liam",
+    "Maya",
+    "Nikhil",
+    "Olivia",
+    "Pavel",
+    "Quinn",
+    "Rosa",
+    "Samir",
+    "Tara",
+    "Umar",
+    "Vera",
+    "Wes",
+    "Ximena",
+    "Yusuf",
+    "Zara",
+    "Aisha",
+    "Bruno",
+    "Carmen",
+    "Dev",
+    "Esme",
+    "Felix",
+    "Gemma",
+    "Hamza",
+    "Ines",
+    "Jack",
+    "Kira",
+    "Leon",
+    "Mei",
+    "Noah",
+    "Orla",
+    "Pedro",
+    "Ruth",
+    "Sean",
 ]
 _LAST_NAMES = [
-    "Shah", "Reyes", "Diaz", "Okafor", "Lindqvist", "Moreau", "Novak", "Haddad", "Brennan", "Castillo",
-    "Achterberg", "Fischer", "Kowalski", "Nakamura", "Osei", "Petrov", "Quinlan", "Rossi", "Sato",
-    "Thorne", "Underwood", "Varga", "Whitlock", "Yilmaz", "Zielinski", "Adeyemi", "Bauer", "Chen",
-    "Dubois", "Eriksen", "Ferreira", "Gallagher", "Hughes", "Ivanova", "Jensen", "Khan", "Larsen",
+    "Shah",
+    "Reyes",
+    "Diaz",
+    "Okafor",
+    "Lindqvist",
+    "Moreau",
+    "Novak",
+    "Haddad",
+    "Brennan",
+    "Castillo",
+    "Achterberg",
+    "Fischer",
+    "Kowalski",
+    "Nakamura",
+    "Osei",
+    "Petrov",
+    "Quinlan",
+    "Rossi",
+    "Sato",
+    "Thorne",
+    "Underwood",
+    "Varga",
+    "Whitlock",
+    "Yilmaz",
+    "Zielinski",
+    "Adeyemi",
+    "Bauer",
+    "Chen",
+    "Dubois",
+    "Eriksen",
+    "Ferreira",
+    "Gallagher",
+    "Hughes",
+    "Ivanova",
+    "Jensen",
+    "Khan",
+    "Larsen",
 ]
 _JOB_TITLES = [
-    "Operations director", "Head of procurement", "Office manager", "Finance director", "Practice manager",
-    "IT manager", "Managing director", "Purchasing lead", "Fleet manager", "Marketing manager",
-    "Owner", "Head of facilities", "Commercial director", "Clinic lead", "Project manager",
+    "Operations director",
+    "Head of procurement",
+    "Office manager",
+    "Finance director",
+    "Practice manager",
+    "IT manager",
+    "Managing director",
+    "Purchasing lead",
+    "Fleet manager",
+    "Marketing manager",
+    "Owner",
+    "Head of facilities",
+    "Commercial director",
+    "Clinic lead",
+    "Project manager",
 ]
 _DEAL_TOPICS = [
-    "depot software", "annual licence", "site survey", "fleet tracking", "brand refresh", "training pack",
-    "pilot renewal", "print contract", "catering POS", "menu rollout", "retainer", "intake system",
-    "analytics add-on", "support plan", "phase one", "phase two", "hardware refresh", "booking system",
-    "inventory module", "warehouse scanners", "staff portal", "payroll setup", "website rebuild",
-    "data migration", "maintenance contract", "expansion", "integration", "audit", "upgrade",
+    "depot software",
+    "annual licence",
+    "site survey",
+    "fleet tracking",
+    "brand refresh",
+    "training pack",
+    "pilot renewal",
+    "print contract",
+    "catering POS",
+    "menu rollout",
+    "retainer",
+    "intake system",
+    "analytics add-on",
+    "support plan",
+    "phase one",
+    "phase two",
+    "hardware refresh",
+    "booking system",
+    "inventory module",
+    "warehouse scanners",
+    "staff portal",
+    "payroll setup",
+    "website rebuild",
+    "data migration",
+    "maintenance contract",
+    "expansion",
+    "integration",
+    "audit",
+    "upgrade",
 ]
 _NOTE_LINES = [
     "Prefers email over calls.",
@@ -107,22 +271,39 @@ _NOTE_LINES = [
 ]
 _ACTIVITY_TEXT = {
     "call": [
-        "Called about the quote", "Call to confirm pilot dates", "Follow-up call on pricing",
-        "Discovery call with the team", "Called to check on the trial", "Call about renewal terms",
+        "Called about the quote",
+        "Call to confirm pilot dates",
+        "Follow-up call on pricing",
+        "Discovery call with the team",
+        "Called to check on the trial",
+        "Call about renewal terms",
     ],
     "email": [
-        "Sent the revised proposal", "Emailed the contract draft", "Sent case studies",
-        "Emailed pricing options", "Sent meeting notes", "Replied to questions about support",
+        "Sent the revised proposal",
+        "Emailed the contract draft",
+        "Sent case studies",
+        "Emailed pricing options",
+        "Sent meeting notes",
+        "Replied to questions about support",
     ],
     "note": [
-        "Met at the trade show", "Interested in a three-year term", "Wants a demo for the wider team",
-        "Competitor quote came in lower", "Asked for a phased rollout", "Waiting on budget approval",
+        "Met at the trade show",
+        "Interested in a three-year term",
+        "Wants a demo for the wider team",
+        "Competitor quote came in lower",
+        "Asked for a phased rollout",
+        "Waiting on budget approval",
     ],
 }
 _FOLLOW_UP_TEXT = [
-    "Call {name} about the quote", "Send revised prices to {org}", "Confirm pilot dates with {name}",
-    "Book a demo with {org}", "Email contract draft to {name}", "Check in with {name} on renewal",
-    "Send references to {org}", "Book a site visit with {name}",
+    "Call {name} about the quote",
+    "Send revised prices to {org}",
+    "Confirm pilot dates with {name}",
+    "Book a demo with {org}",
+    "Email contract draft to {name}",
+    "Check in with {name} on renewal",
+    "Send references to {org}",
+    "Book a site visit with {name}",
 ]
 
 
@@ -194,25 +375,24 @@ def _months_back(today: date, months: int) -> tuple[int, int]:
     return year, month
 
 
-def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list[dict[str, Any]]]:
-    """Every sample row, with ids, ready to insert. Pure: the same inputs give the same rows."""
-    rng = random.Random(RANDOM_SEED)
-    yesterday = today - timedelta(days=1)
-
-    # Organizations
-    org_rows: list[dict[str, Any]] = []
+def _organization_names(rng: random.Random, profile: Profile) -> list[tuple[str, str]]:
+    """The 20 named organizations, then invented ones in turn by industry for larger profiles."""
     if profile.organizations <= len(ORGANIZATIONS):
-        named = ORGANIZATIONS[: profile.organizations]
-    else:
-        named = list(ORGANIZATIONS)
-        seen = {name for name, _ in named}
-        while len(named) < profile.organizations:
-            industry = INDUSTRIES[len(named) % len(INDUSTRIES)]
-            name = f"{rng.choice(_ORG_PREFIXES)} {rng.choice(_ORG_SUFFIXES[industry])}"
-            if name not in seen:
-                seen.add(name)
-                named.append((name, industry))
-    for index, (name, industry) in enumerate(named, start=1):
+        return ORGANIZATIONS[: profile.organizations]
+    named = list(ORGANIZATIONS)
+    seen = {name for name, _ in named}
+    while len(named) < profile.organizations:
+        industry = INDUSTRIES[len(named) % len(INDUSTRIES)]
+        name = f"{rng.choice(_ORG_PREFIXES)} {rng.choice(_ORG_SUFFIXES[industry])}"
+        if name not in seen:
+            seen.add(name)
+            named.append((name, industry))
+    return named
+
+
+def _build_organizations(rng: random.Random, today: date, profile: Profile) -> list[dict[str, Any]]:
+    org_rows: list[dict[str, Any]] = []
+    for index, (name, industry) in enumerate(_organization_names(rng, profile), start=1):
         created = _stamp(today - timedelta(days=400 - index % 300), 9, 0)
         slug = "".join(ch for ch in name.lower() if ch.isalnum())
         org_rows.append(
@@ -226,17 +406,26 @@ def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list
                 "updated_at": created,
             }
         )
+    return org_rows
 
-    # Contacts
+
+def _contact_name(rng: random.Random, used_names: set[str]) -> str:
+    """A name not used yet, until half of all combinations are taken; then repeats are allowed."""
+    while True:
+        name = f"{rng.choice(_FIRST_NAMES)} {rng.choice(_LAST_NAMES)}"
+        if name not in used_names or len(used_names) > len(_FIRST_NAMES) * len(_LAST_NAMES) // 2:
+            return name
+
+
+def _build_contacts(
+    rng: random.Random, today: date, profile: Profile, org_rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     statuses = [status for status, count in profile.contacts.items() for _ in range(count)]
     rng.shuffle(statuses)
     contact_rows: list[dict[str, Any]] = []
     used_names: set[str] = set()
     for index, status in enumerate(statuses, start=1):
-        while True:
-            name = f"{rng.choice(_FIRST_NAMES)} {rng.choice(_LAST_NAMES)}"
-            if name not in used_names or len(used_names) > len(_FIRST_NAMES) * len(_LAST_NAMES) // 2:
-                break
+        name = _contact_name(rng, used_names)
         used_names.add(name)
         has_org = index > profile.contacts_without_organization
         org = org_rows[(index - 1) % len(org_rows)] if has_org else None
@@ -256,13 +445,11 @@ def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list
                 "updated_at": created,
             }
         )
-    by_status: dict[str, list[dict]] = {s: [c for c in contact_rows if c["status"] == s] for s in profile.contacts}
-    contacts_by_org: dict[int, list[dict]] = {}
-    for contact in contact_rows:
-        if contact["organization_id"] is not None:
-            contacts_by_org.setdefault(contact["organization_id"], []).append(contact)
+    return contact_rows
 
-    # Deals: (stage, close_date) for each, then the links.
+
+def _won_plans(rng: random.Random, today: date, profile: Profile) -> list[tuple[str, date]]:
+    """Won deals for each of the last 12 months; this month's close before today."""
     plans: list[tuple[str, date]] = []
     for months_ago, count in zip(range(11, -1, -1), profile.won_per_month, strict=True):
         year, month = _months_back(today, months_ago)
@@ -271,47 +458,108 @@ def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list
             last_day = max(1, today.day - 1) if today.day > 1 else 1
         for _ in range(count):
             plans.append(("won", date(year, month, rng.randint(1, last_day))))
-    for _ in range(profile.lost):
-        plans.append(("lost", today - timedelta(days=rng.randint(10, 330))))
-    late_left = list(profile.late)
+    return plans
+
+
+def _open_plans(rng: random.Random, today: date, profile: Profile) -> list[tuple[str, date]]:
     late_stages = ["qualified", "proposal", "proposal", "negotiation"]
     open_plans: list[tuple[str, date]] = []
     for stage, count in profile.open_deals.items():
         for _ in range(count):
             open_plans.append((stage, today + timedelta(days=rng.randint(3, 150))))
     # Make some open deals late: a close date 5 to 30 days ago.
-    for i, days in enumerate(late_left):
+    for i, days in enumerate(profile.late):
         stage = late_stages[i % len(late_stages)]
         candidates = [j for j, (s, d) in enumerate(open_plans) if s == stage and d >= today]
         j = candidates[i // len(late_stages) % len(candidates)]
         open_plans[j] = (stage, today - timedelta(days=days))
-    plans += open_plans
+    return open_plans
 
+
+def _deal_plans(rng: random.Random, today: date, profile: Profile) -> list[tuple[str, date]]:
+    """(stage, close_date) for each deal: won, then lost, then open."""
+    plans = _won_plans(rng, today, profile)
+    for _ in range(profile.lost):
+        plans.append(("lost", today - timedelta(days=rng.randint(10, 330))))
+    return plans + _open_plans(rng, today, profile)
+
+
+@dataclass(frozen=True)
+class _ContactIndex:
+    rows: list[dict[str, Any]]
+    by_status: dict[str, list[dict]]
+    by_org: dict[int, list[dict]]
+
+
+def _index_contacts(contact_rows: list[dict[str, Any]], profile: Profile) -> _ContactIndex:
+    by_status: dict[str, list[dict]] = {
+        s: [c for c in contact_rows if c["status"] == s] for s in profile.contacts
+    }
+    by_org: dict[int, list[dict]] = {}
+    for contact in contact_rows:
+        if contact["organization_id"] is not None:
+            by_org.setdefault(contact["organization_id"], []).append(contact)
+    return _ContactIndex(contact_rows, by_status, by_org)
+
+
+def _deal_contact(
+    rng: random.Random, stage: str, org: dict[str, Any] | None, contacts: _ContactIndex
+) -> dict[str, Any]:
+    """A main contact from the deal's organization if it has one; a customer for a won deal."""
+    org_contacts = contacts.by_org.get(org["id"], []) if org else []
+    if stage == "won":
+        pool = [c for c in org_contacts if c["status"] == "customer"]
+        pool = pool or contacts.by_status.get("customer", [])
+    else:
+        pool = org_contacts or contacts.rows
+    contact = rng.choice(pool)
+    if stage == "won" and contact["status"] != "customer":
+        contact["status"] = "customer"  # R14: a won deal's main contact is a customer
+    return contact
+
+
+def _deal_name(
+    rng: random.Random,
+    org: dict[str, Any] | None,
+    contact: dict[str, Any] | None,
+    deal_id: int,
+    used_deal_names: set[str],
+) -> str:
+    topic = rng.choice(_DEAL_TOPICS)
+    if org:
+        base = org["name"].split(" ")[0]
+    elif contact:
+        base = contact["name"].split(" ")[1]
+    else:
+        base = "Direct"
+    name = f"{base} {topic}"
+    if name in used_deal_names:
+        name = f"{name} {deal_id}"
+    used_deal_names.add(name)
+    return name[0].upper() + name[1:]
+
+
+def _build_deals(
+    rng: random.Random,
+    today: date,
+    profile: Profile,
+    org_rows: list[dict[str, Any]],
+    contact_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    plans = _deal_plans(rng, today, profile)
+    contacts = _index_contacts(contact_rows, profile)
     deal_rows: list[dict[str, Any]] = []
     no_contact = set(rng.sample(range(len(plans)), profile.deals_without_contact))
-    no_org = set(rng.sample(sorted(set(range(len(plans))) - no_contact), profile.deals_without_organization))
+    no_org = set(
+        rng.sample(sorted(set(range(len(plans))) - no_contact), profile.deals_without_organization)
+    )
     hand_set = set(rng.sample(range(len(plans)), max(2, len(plans) // 25)))
     used_deal_names: set[str] = set()
     for index, (stage, close_date) in enumerate(plans):
         deal_id = index + 1
         org = None if index in no_org else org_rows[rng.randrange(len(org_rows))]
-        contact = None
-        if index not in no_contact:
-            if stage == "won":
-                pool = [c for c in contacts_by_org.get(org["id"], []) if c["status"] == "customer"] if org else []
-                pool = pool or by_status.get("customer", [])
-            else:
-                pool = contacts_by_org.get(org["id"], []) if org else []
-                pool = pool or contact_rows
-            contact = rng.choice(pool)
-            if stage == "won" and contact["status"] != "customer":
-                contact["status"] = "customer"  # R14: a won deal's main contact is a customer
-        topic = rng.choice(_DEAL_TOPICS)
-        base = org["name"].split(" ")[0] if org else (contact["name"].split(" ")[1] if contact else "Direct")
-        name = f"{base} {topic}"
-        if name in used_deal_names:
-            name = f"{name} {deal_id}"
-        used_deal_names.add(name)
+        contact = None if index in no_contact else _deal_contact(rng, stage, org, contacts)
+        name = _deal_name(rng, org, contact, deal_id, used_deal_names)
         value_cents = rng.randint(6, 120) * 500 * 100  # $3,000 to $60,000, in $500 steps
         probability = rules.usual_probability(stage)
         if index in hand_set and rules.is_open(stage):
@@ -321,51 +569,77 @@ def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list
         deal_rows.append(
             {
                 "id": deal_id,
-                "name": name[0].upper() + name[1:],
+                "name": name,
                 "organization_id": org["id"] if org else None,
                 "contact_id": contact["id"] if contact else None,
                 "stage": stage,
                 "value_cents": value_cents,
                 "probability": probability,
                 "close_date": close_date,
-                "position": 0,  # set below
+                "position": 0,  # set by _set_board_positions
                 "created_at": created,
                 "updated_at": created,
                 "_created_day": created_day,
             }
         )
+    _set_board_positions(deal_rows)
+    return deal_rows
 
-    # Places on the board: open columns soonest close date first; Won and Lost newest first.
+
+def _set_board_positions(deal_rows: list[dict[str, Any]]) -> None:
+    """Places on the board: open columns soonest close date first; Won and Lost newest first."""
     for stage in rules.STAGE_ORDER:
         column = [deal for deal in deal_rows if deal["stage"] == stage]
-        column.sort(key=lambda deal: (deal["close_date"], deal["id"]), reverse=not rules.is_open(stage))
+        column.sort(
+            key=lambda deal: (deal["close_date"], deal["id"]), reverse=not rules.is_open(stage)
+        )
         for position, deal in enumerate(column):
             deal["position"] = position
 
-    # Stage changes: the path each deal took from New to its stage.
+
+def _stage_path(rng: random.Random, target: str) -> list[str]:
+    """The stages a deal passed through, from New to its stage."""
+    if target == "won":
+        path = ["new", "qualified", "proposal", "negotiation", "won"]
+        if rng.random() < 0.3:
+            path.remove(rng.choice(["qualified", "proposal"]))
+        return path
+    if target == "lost":
+        last_open = rng.choice(["new", "qualified", "proposal", "negotiation"])
+        return list(rules.OPEN_STAGES[: rules.OPEN_STAGES.index(last_open) + 1]) + ["lost"]
+    return list(rules.OPEN_STAGES[: rules.OPEN_STAGES.index(target) + 1])
+
+
+def _last_change_day(
+    rng: random.Random,
+    deal: dict[str, Any],
+    path: list[str],
+    created_day: date,
+    today: date,
+) -> date:
+    """The day of a deal's last stage change: never before its path fits, never after yesterday."""
+    yesterday = today - timedelta(days=1)
+    if deal["stage"] in ("won", "lost"):
+        end_day = deal["close_date"] if deal["close_date"] < today else yesterday
+    else:
+        end_day = yesterday - timedelta(days=rng.randint(1, 30))
+    end_day = max(end_day, created_day + timedelta(days=len(path)))
+    return min(end_day, yesterday)
+
+
+def _build_stage_changes(
+    rng: random.Random, today: date, deal_rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Stage changes: the path each deal took from New to its stage."""
     change_rows: list[dict[str, Any]] = []
     for deal in deal_rows:
         created_day = deal.pop("_created_day")
-        target = deal["stage"]
-        if target == "new":
+        if deal["stage"] == "new":
             continue
-        if target == "won":
-            path = ["new", "qualified", "proposal", "negotiation", "won"]
-            if rng.random() < 0.3:
-                path.remove(rng.choice(["qualified", "proposal"]))
-        elif target == "lost":
-            last_open = rng.choice(["new", "qualified", "proposal", "negotiation"])
-            path = list(rules.OPEN_STAGES[: rules.OPEN_STAGES.index(last_open) + 1]) + ["lost"]
-        else:
-            path = list(rules.OPEN_STAGES[: rules.OPEN_STAGES.index(target) + 1])
+        path = _stage_path(rng, deal["stage"])
         if len(path) < 2:
             continue
-        if target in ("won", "lost"):
-            end_day = deal["close_date"] if deal["close_date"] < today else yesterday
-        else:
-            end_day = yesterday - timedelta(days=rng.randint(1, 30))
-        end_day = max(end_day, created_day + timedelta(days=len(path)))
-        end_day = min(end_day, yesterday)
+        end_day = _last_change_day(rng, deal, path, created_day, today)
         span = max((end_day - created_day).days, len(path))
         steps = len(path) - 1
         for step in range(steps):
@@ -382,50 +656,93 @@ def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list
     change_rows.sort(key=lambda row: (row["changed_at"], row["deal_id"]))
     for index, row in enumerate(change_rows, start=1):
         row["id"] = index
+    return change_rows
 
-    # Activities: about 6 in 10 on contacts, the rest on deals.
-    activity_rows: list[dict[str, Any]] = []
-    org_names = {org["id"]: org["name"] for org in org_rows}
+
+def _activity_subject(
+    rng: random.Random,
+    contact_rows: list[dict[str, Any]],
+    deal_rows: list[dict[str, Any]],
+    org_names: dict[int, str],
+) -> tuple[dict[str, int | None], str, str]:
+    """The contact or deal an activity is on (about 6 in 10 on contacts), with names for its text."""
+    if rng.random() < 0.6:
+        contact = rng.choice(contact_rows)
+        record = {"contact_id": contact["id"], "deal_id": None}
+        who = contact["name"].split(" ")[0]
+        org_name = org_names.get(contact["organization_id"], "the customer")
+        return record, who, org_name
+    deal = rng.choice(deal_rows)
+    record = {"contact_id": None, "deal_id": deal["id"]}
+    deal_contact = contact_rows[deal["contact_id"] - 1] if deal["contact_id"] else None
+    who = deal_contact["name"].split(" ")[0] if deal_contact else "the buyer"
+    org_name = org_names.get(deal["organization_id"], "the customer")
+    return record, who, org_name
+
+
+@dataclass
+class _FollowUpPlan:
+    slots: dict[int, str]  # activity index -> overdue, coming_up, later or done
+    overdue_days: Iterator[int]
+    coming_up_days: Iterator[int]
+
+
+def _plan_follow_ups(rng: random.Random, profile: Profile) -> _FollowUpPlan:
     follow_up_plan = (
         ["overdue"] * profile.follow_ups_overdue
         + ["coming_up"] * profile.follow_ups_coming_up
         + ["later"] * profile.follow_ups_later
         + ["done"] * profile.follow_ups_done
     )
-    follow_up_slots = dict(zip(rng.sample(range(profile.activities), len(follow_up_plan)), follow_up_plan, strict=True))
+    slots = dict(
+        zip(rng.sample(range(profile.activities), len(follow_up_plan)), follow_up_plan, strict=True)
+    )
     coming_up_days = iter([0, 1, 2, 3, 5, 7] * (profile.follow_ups_coming_up // 6 + 1))
     overdue_days = iter([1, 2, 4, 6] * (profile.follow_ups_overdue // 4 + 1))
+    return _FollowUpPlan(slots, overdue_days, coming_up_days)
+
+
+def _follow_up_date(
+    rng: random.Random, slot: str, today: date, plan: _FollowUpPlan
+) -> tuple[date, bool]:
+    """The follow-up date for a slot, and whether it is done."""
+    if slot == "overdue":
+        return today - timedelta(days=next(plan.overdue_days)), False
+    if slot == "coming_up":
+        return today + timedelta(days=next(plan.coming_up_days)), False
+    if slot == "later":
+        return today + timedelta(days=rng.randint(9, 40)), False
+    return today - timedelta(days=rng.randint(1, 20)), True
+
+
+def _build_activities(
+    rng: random.Random,
+    today: date,
+    profile: Profile,
+    org_rows: list[dict[str, Any]],
+    contact_rows: list[dict[str, Any]],
+    deal_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    yesterday = today - timedelta(days=1)
+    activity_rows: list[dict[str, Any]] = []
+    org_names = {org["id"]: org["name"] for org in org_rows}
+    plan = _plan_follow_ups(rng, profile)
     for index in range(profile.activities):
         kind = ("call", "email", "note")[index % 3]
-        on_contact = rng.random() < 0.6
-        if on_contact:
-            contact = rng.choice(contact_rows)
-            record = {"contact_id": contact["id"], "deal_id": None}
-            who = contact["name"].split(" ")[0]
-            org_name = org_names.get(contact["organization_id"], "the customer")
-        else:
-            deal = rng.choice(deal_rows)
-            record = {"contact_id": None, "deal_id": deal["id"]}
-            deal_contact = contact_rows[deal["contact_id"] - 1] if deal["contact_id"] else None
-            who = deal_contact["name"].split(" ")[0] if deal_contact else "the buyer"
-            org_name = org_names.get(deal["organization_id"], "the customer")
+        record, who, org_name = _activity_subject(rng, contact_rows, deal_rows, org_names)
         days_ago = rng.randint(1, 120)
-        occurred = _stamp(today - timedelta(days=days_ago), rng.randint(8, 17), rng.choice([0, 10, 20, 30, 40, 50]))
+        occurred = _stamp(
+            today - timedelta(days=days_ago),
+            rng.randint(8, 17),
+            rng.choice([0, 10, 20, 30, 40, 50]),
+        )
         description = rng.choice(_ACTIVITY_TEXT[kind])
         follow_up_date = None
         is_done = False
-        slot = follow_up_slots.get(index)
+        slot = plan.slots.get(index)
         if slot is not None:
             description = rng.choice(_FOLLOW_UP_TEXT).format(name=who, org=org_name)
-            if slot == "overdue":
-                follow_up_date = today - timedelta(days=next(overdue_days))
-            elif slot == "coming_up":
-                follow_up_date = today + timedelta(days=next(coming_up_days))
-            elif slot == "later":
-                follow_up_date = today + timedelta(days=rng.randint(9, 40))
-            else:
-                follow_up_date = today - timedelta(days=rng.randint(1, 20))
-                is_done = True
+            follow_up_date, is_done = _follow_up_date(rng, slot, today, plan)
             # Logged a few days before the follow-up was due, and never later than yesterday.
             logged = min(follow_up_date, yesterday) - timedelta(days=rng.randint(1, 10))
             occurred = _stamp(logged, rng.randint(8, 17), rng.choice([0, 15, 30, 45]))
@@ -444,7 +761,21 @@ def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list
     activity_rows.sort(key=lambda row: row["occurred_at"])
     for index, row in enumerate(activity_rows, start=1):
         row["id"] = index
+    return activity_rows
 
+
+def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list[dict[str, Any]]]:
+    """Every sample row, with ids, ready to insert. Pure: the same inputs give the same rows.
+
+    One random generator runs through the steps in a fixed order, so the order of the calls
+    below, and of the random draws inside each, is part of the output.
+    """
+    rng = random.Random(RANDOM_SEED)
+    org_rows = _build_organizations(rng, today, profile)
+    contact_rows = _build_contacts(rng, today, profile, org_rows)
+    deal_rows = _build_deals(rng, today, profile, org_rows, contact_rows)
+    change_rows = _build_stage_changes(rng, today, deal_rows)
+    activity_rows = _build_activities(rng, today, profile, org_rows, contact_rows, deal_rows)
     return {
         "organizations": org_rows,
         "contacts": contact_rows,
@@ -478,7 +809,9 @@ def load_sample_data_once(engine: Engine, today: date, profile: Profile = DEFAUL
     at the same moment waits, then finds the flag and loads nothing. Returns True if it loaded.
     """
     with engine.connect() as conn:
-        flag = conn.execute(select(app_state.c.value).where(app_state.c.key == SAMPLE_DATA_FLAG)).first()
+        flag = conn.execute(
+            select(app_state.c.value).where(app_state.c.key == SAMPLE_DATA_FLAG)
+        ).first()
     if flag is not None:
         return False
     try:
@@ -503,13 +836,19 @@ def reset(engine: Engine, today: date, profile: Profile = DEFAULT) -> None:
 def main(argv: list[str] | None = None, *, stdin=None, stdout=None) -> int:
     stdin = stdin or sys.stdin
     stdout = stdout or sys.stdout
-    parser = argparse.ArgumentParser(prog="npm run seed --", description="Reset the data to the sample data.")
+    parser = argparse.ArgumentParser(
+        prog="npm run seed --", description="Reset the data to the sample data."
+    )
     parser.add_argument("--yes", action="store_true", help="skip the confirmation question")
-    parser.add_argument("--profile", choices=sorted(PROFILES), default="default", help="the size of the sample data")
+    parser.add_argument(
+        "--profile", choices=sorted(PROFILES), default="default", help="the size of the sample data"
+    )
     args = parser.parse_args(argv)
     path = database_path()
     if not args.yes:
-        stdout.write(f"This replaces all data in {path} with the sample data.\nType yes to continue: ")
+        stdout.write(
+            f"This replaces all data in {path} with the sample data.\nType yes to continue: "
+        )
         stdout.flush()
         answer = stdin.readline().strip().lower()
         if answer not in ("y", "yes"):

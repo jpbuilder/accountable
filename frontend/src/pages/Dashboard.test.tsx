@@ -5,7 +5,20 @@ import type { DashboardData } from '../api';
 import { renderWithProviders, stubFetch } from '../test/render';
 import { DashboardPage, roundTicks } from './Dashboard';
 
-const MONTHS = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+const MONTHS = [
+  '2025-12',
+  '2026-01',
+  '2026-02',
+  '2026-03',
+  '2026-04',
+  '2026-05',
+  '2026-06',
+  '2026-07',
+  '2026-08',
+  '2026-09',
+  '2026-10',
+  '2026-11',
+];
 
 const DATA: DashboardData = {
   today: '2026-11-23',
@@ -13,7 +26,11 @@ const DATA: DashboardData = {
   deals_won: { count: 30 },
   open_pipeline: { value_cents: 55_020_000, count: 22 },
   expected_revenue: { value_cents: 24_729_049, count: 22 },
-  months: MONTHS.map((month, index) => ({ month, revenue_cents: index === 5 ? 0 : 1_000_000 * (index + 1), deals_won: index === 5 ? 0 : 2 })),
+  months: MONTHS.map((month, index) => ({
+    month,
+    revenue_cents: index === 5 ? 0 : 1_000_000 * (index + 1),
+    deals_won: index === 5 ? 0 : 2,
+  })),
   open_by_stage: [
     { stage: 'new', count: 8, value_cents: 9_440_000 },
     { stage: 'qualified', count: 6, value_cents: 11_700_000 },
@@ -102,13 +119,11 @@ describe('Dashboard (R17)', () => {
     renderWithProviders(<DashboardPage />);
     expect(await screen.findByText('$182,000, 5 deals')).toBeInTheDocument();
     const funnel = screen.getByRole('list', { name: 'Deals at each stage or further on' });
-    expect(within(funnel).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'New52',
-      'Qualified44',
-      'Proposal38',
-      'Negotiation33',
-      'Won30',
-    ]);
+    expect(
+      within(funnel)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['New52', 'Qualified44', 'Proposal38', 'Negotiation33', 'Won30']);
     expect(screen.getByText('Lost deals are not counted.')).toBeInTheDocument();
   });
 
@@ -118,7 +133,9 @@ describe('Dashboard (R17)', () => {
     renderWithProviders(<DashboardPage />);
     expect(await screen.findByText('4 days overdue')).toBeInTheDocument();
     expect(screen.getByText('Due in 1 day')).toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'Mark done: Call Priya Shah about the depot quote' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Mark done: Call Priya Shah about the depot quote' }),
+    );
     await waitFor(() => expect(calls.some((call) => call.method === 'PATCH')).toBe(true));
     expect(calls.find((call) => call.method === 'PATCH')!.body).toEqual({ is_done: true });
   });
@@ -127,7 +144,10 @@ describe('Dashboard (R17)', () => {
     stubFetch({ 'GET /dashboard': DATA });
     renderWithProviders(<DashboardPage />);
     expect(await screen.findByText('Moved from Proposal to Negotiation')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Bluepine menu rollout' })).toHaveAttribute('href', '/deals/9');
+    expect(screen.getByRole('link', { name: 'Bluepine menu rollout' })).toHaveAttribute(
+      'href',
+      '/deals/9',
+    );
   });
 });
 
@@ -142,7 +162,9 @@ describe('roundTicks', () => {
       expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(max);
       expect(ticks[0]).toBe(0);
     }
-    expect(roundTicks(21_000_000)).toEqual([0, 5_000_000, 10_000_000, 15_000_000, 20_000_000, 25_000_000]);
+    expect(roundTicks(21_000_000)).toEqual([
+      0, 5_000_000, 10_000_000, 15_000_000, 20_000_000, 25_000_000,
+    ]);
   });
 
   it('gives a scale for an empty chart', () => {
@@ -153,9 +175,14 @@ describe('roundTicks', () => {
 describe('a follow-up that does not save (R10)', () => {
   it('is unticked again, and the page says so', async () => {
     const user = userEvent.setup();
-    stubFetch({ 'GET /dashboard': DATA, 'PATCH /activities/11': () => ({ status: 500, body: { detail: 'Error' } }) });
+    stubFetch({
+      'GET /dashboard': DATA,
+      'PATCH /activities/11': () => ({ status: 500, body: { detail: 'Error' } }),
+    });
     renderWithProviders(<DashboardPage />);
-    const box = await screen.findByRole('checkbox', { name: 'Mark done: Call Priya Shah about the depot quote' });
+    const box = await screen.findByRole('checkbox', {
+      name: 'Mark done: Call Priya Shah about the depot quote',
+    });
     await user.click(box);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '"Call Priya Shah about the depot quote" was not marked done. Try again.',

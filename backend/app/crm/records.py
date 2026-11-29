@@ -34,7 +34,7 @@ from app.crm.schemas import (
     OrganizationUpdate,
 )
 from app.crm.tables import activities, contacts, deals, organizations, stage_changes
-from app.db import utc_timestamp, write_transaction
+from app.db import inserted_id, utc_timestamp, write_transaction
 
 NEW_DEAL_CLOSE_DAYS = 30
 
@@ -61,7 +61,9 @@ def _text_sort(column):
 
 
 def _stage_rank():
-    return case({stage: index for index, stage in enumerate(rules.STAGE_ORDER)}, value=deals.c.stage)
+    return case(
+        {stage: index for index, stage in enumerate(rules.STAGE_ORDER)}, value=deals.c.stage
+    )
 
 
 def _order(columns, order: str):
@@ -126,7 +128,9 @@ def _organization_select() -> Select:
     return select(organizations, _contacts_count, _deals_count)
 
 
-def list_organizations(engine: Engine, q: str = "", sort: str = "name", order: str = "asc") -> list[dict]:
+def list_organizations(
+    engine: Engine, q: str = "", sort: str = "name", order: str = "asc"
+) -> list[dict]:
     query = _organization_select()
     q = q.strip()
     if q:
@@ -148,9 +152,11 @@ def list_organizations(engine: Engine, q: str = "", sort: str = "name", order: s
 
 def get_organization(engine: Engine, organization_id: int, today: date) -> dict:
     with engine.connect() as conn:
-        row = conn.execute(
-            _organization_select().where(organizations.c.id == organization_id)
-        ).mappings().first()
+        row = (
+            conn.execute(_organization_select().where(organizations.c.id == organization_id))
+            .mappings()
+            .first()
+        )
         if row is None:
             raise NotFound("Organization not found.")
         result = dict(row)
@@ -173,9 +179,11 @@ def get_organization(engine: Engine, organization_id: int, today: date) -> dict:
 def create_organization(engine: Engine, data: OrganizationCreate) -> int:
     now = utc_timestamp()
     with write_transaction(engine) as conn:
-        return conn.execute(
-            insert(organizations).values(**data.model_dump(), created_at=now, updated_at=now)
-        ).inserted_primary_key[0]
+        return inserted_id(
+            conn.execute(
+                insert(organizations).values(**data.model_dump(), created_at=now, updated_at=now)
+            )
+        )
 
 
 def update_organization(engine: Engine, organization_id: int, data: OrganizationUpdate) -> None:
@@ -292,9 +300,11 @@ def create_contact(engine: Engine, data: ContactCreate) -> int:
     now = utc_timestamp()
     with write_transaction(engine) as conn:
         _check_link(conn, organizations, data.organization_id, "organization_id", "organization")
-        return conn.execute(
-            insert(contacts).values(**data.model_dump(), created_at=now, updated_at=now)
-        ).inserted_primary_key[0]
+        return inserted_id(
+            conn.execute(
+                insert(contacts).values(**data.model_dump(), created_at=now, updated_at=now)
+            )
+        )
 
 
 def update_contact(engine: Engine, contact_id: int, data: ContactUpdate) -> None:
@@ -304,7 +314,9 @@ def update_contact(engine: Engine, contact_id: int, data: ContactUpdate) -> None
     with write_transaction(engine) as conn:
         _require(conn, contacts, contact_id, "Contact")
         if "organization_id" in values:
-            _check_link(conn, organizations, values["organization_id"], "organization_id", "organization")
+            _check_link(
+                conn, organizations, values["organization_id"], "organization_id", "organization"
+            )
         if values:
             conn.execute(
                 update(contacts)
@@ -346,16 +358,18 @@ def _deal_select() -> Select:
         _deal_organizations.c.name.label("organization_name"),
         contacts.c.name.label("contact_name"),
     ).select_from(
-        deals.outerjoin(_deal_organizations, deals.c.organization_id == _deal_organizations.c.id).outerjoin(
-            contacts, deals.c.contact_id == contacts.c.id
-        )
+        deals.outerjoin(
+            _deal_organizations, deals.c.organization_id == _deal_organizations.c.id
+        ).outerjoin(contacts, deals.c.contact_id == contacts.c.id)
     )
 
 
 def deal_row(row: Mapping[str, Any], today: date) -> dict:
     """A deal with its expected revenue and Late marker worked out (R6, R13)."""
     result = dict(row)
-    result["expected_revenue_cents"] = rules.expected_revenue_cents(row["value_cents"], row["probability"])
+    result["expected_revenue_cents"] = rules.expected_revenue_cents(
+        row["value_cents"], row["probability"]
+    )
     late = rules.is_late(row["stage"], row["close_date"], today)
     result["is_late"] = late
     result["days_late"] = rules.days_late(row["close_date"], today) if late else 0
@@ -430,7 +444,9 @@ def deal_detail(conn: Connection, deal_id: int, today: date) -> dict:
     )
     contact = None
     if row["contact_id"] is not None:
-        status = conn.execute(select(contacts.c.status).where(contacts.c.id == row["contact_id"])).scalar_one()
+        status = conn.execute(
+            select(contacts.c.status).where(contacts.c.id == row["contact_id"])
+        ).scalar_one()
         contact = {"id": row["contact_id"], "name": row["contact_name"], "status": status}
     result["contact"] = contact
     return result
@@ -453,25 +469,31 @@ def insert_deal(conn: Connection, data: DealCreate, today: date) -> int:
     _check_link(conn, organizations, data.organization_id, "organization_id", "organization")
     _check_link(conn, contacts, data.contact_id, "contact_id", "contact")
     now = utc_timestamp()
-    probability = data.probability if data.probability is not None else rules.usual_probability(data.stage)
-    default_close = today if data.stage in ("won", "lost") else today + timedelta(days=NEW_DEAL_CLOSE_DAYS)
+    probability = (
+        data.probability if data.probability is not None else rules.usual_probability(data.stage)
+    )
+    default_close = (
+        today if data.stage in ("won", "lost") else today + timedelta(days=NEW_DEAL_CLOSE_DAYS)
+    )
     close_date = data.close_date or default_close
     if data.stage == "won":
         promote_to_customer(conn, data.contact_id, now)
-    return conn.execute(
-        insert(deals).values(
-            name=data.name,
-            organization_id=data.organization_id,
-            contact_id=data.contact_id,
-            stage=data.stage,
-            value_cents=data.value_cents,
-            probability=probability,
-            close_date=close_date,
-            position=bottom_position(conn, data.stage),
-            created_at=now,
-            updated_at=now,
+    return inserted_id(
+        conn.execute(
+            insert(deals).values(
+                name=data.name,
+                organization_id=data.organization_id,
+                contact_id=data.contact_id,
+                stage=data.stage,
+                value_cents=data.value_cents,
+                probability=probability,
+                close_date=close_date,
+                position=bottom_position(conn, data.stage),
+                created_at=now,
+                updated_at=now,
+            )
         )
-    ).inserted_primary_key[0]
+    )
 
 
 def create_deal(engine: Engine, data: DealCreate, today: date) -> int:
@@ -537,7 +559,9 @@ def column_ids(conn: Connection, stage: str, exclude_deal_id: int | None = None)
     if exclude_deal_id is not None:
         condition = and_(condition, deals.c.id != exclude_deal_id)
     return list(
-        conn.execute(select(deals.c.id).where(condition).order_by(deals.c.position, deals.c.id)).scalars()
+        conn.execute(
+            select(deals.c.id).where(condition).order_by(deals.c.position, deals.c.id)
+        ).scalars()
     )
 
 
@@ -548,7 +572,9 @@ def update_deal(engine: Engine, deal_id: int, data: DealUpdate, today: date) -> 
     with write_transaction(engine) as conn:
         deal = _require(conn, deals, deal_id, "Deal")
         if "organization_id" in values:
-            _check_link(conn, organizations, values["organization_id"], "organization_id", "organization")
+            _check_link(
+                conn, organizations, values["organization_id"], "organization_id", "organization"
+            )
         if "contact_id" in values:
             _check_link(conn, contacts, values["contact_id"], "contact_id", "contact")
         new_stage = values.get("stage", deal["stage"])
@@ -575,7 +601,9 @@ def update_deal(engine: Engine, deal_id: int, data: DealUpdate, today: date) -> 
                 promote_to_customer(conn, values["contact_id"], utc_timestamp())
         if values:
             conn.execute(
-                update(deals).where(deals.c.id == deal_id).values(**values, updated_at=utc_timestamp())
+                update(deals)
+                .where(deals.c.id == deal_id)
+                .values(**values, updated_at=utc_timestamp())
             )
         if old_column is not None:
             renumber_column(conn, deal["stage"], old_column)

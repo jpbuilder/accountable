@@ -31,7 +31,14 @@ def linked(client):
     make_activity(client, deal_id=deal_a["id"])
     make_activity(client, deal_id=deal_a["id"])
     client.patch(f"/api/deals/{deal_a['id']}", json={"stage": "qualified"})
-    return {"org": org, "ana": ana, "ben": ben, "deal_a": deal_a, "deal_b": deal_b, "deal_c": deal_c}
+    return {
+        "org": org,
+        "ana": ana,
+        "ben": ben,
+        "deal_a": deal_a,
+        "deal_b": deal_b,
+        "deal_c": deal_c,
+    }
 
 
 def test_organization_delete_impact(client, linked):
@@ -125,10 +132,14 @@ def _snapshot(engine):
         ("deal", "delete", 2),
     ],
 )
-def test_a_failure_half_way_through_a_delete_changes_nothing(client, engine, linked, monkeypatch, kind, builder, fail_on):
+def test_a_failure_half_way_through_a_delete_changes_nothing(
+    client, engine, linked, monkeypatch, kind, builder, fail_on
+):
     before = _snapshot(engine)
     monkeypatch.setattr(records, builder, _FailOnCall(getattr(records, builder), fail_on))
-    target = {"organization": linked["org"], "contact": linked["ana"], "deal": linked["deal_a"]}[kind]
+    target = {"organization": linked["org"], "contact": linked["ana"], "deal": linked["deal_a"]}[
+        kind
+    ]
     delete_function = getattr(records, f"delete_{kind}")
     with pytest.raises(RuntimeError, match="forced failure"):
         delete_function(engine, target["id"])

@@ -1,13 +1,23 @@
 // Dialog wraps the native <dialog> element (spec 4.1). It traps focus, closes with Escape and
 // returns focus to the control that opened it (R21). ConfirmDialog asks before a delete (R8).
 
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function focusables(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hasAttribute('inert'));
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.hasAttribute('inert'),
+  );
 }
 
 interface DialogProps {
@@ -24,8 +34,6 @@ interface DialogProps {
 export function Dialog({ open, title, onClose, children, initialFocus, returnFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const returnFocusRef = useRef(returnFocus);
-  returnFocusRef.current = returnFocus;
   const titleId = useId();
 
   useEffect(() => {
@@ -41,15 +49,17 @@ export function Dialog({ open, title, onClose, children, initialFocus, returnFoc
     }
   }, [open, initialFocus]);
 
-  // Return focus to the opener when the dialog closes, however it closes.
+  // Return focus to the opener when the dialog closes, however it closes. An effect event, so the
+  // latest returnFocus is used without adding the listener again.
+  const onDialogClose = useEffectEvent(() => {
+    const target = returnFocus?.() ?? opener.current;
+    opener.current = null;
+    if (target && target.isConnected) target.focus();
+  });
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    const handleClose = () => {
-      const target = returnFocusRef.current?.() ?? opener.current;
-      opener.current = null;
-      if (target && target.isConnected) target.focus();
-    };
+    const handleClose = () => onDialogClose();
     dialog.addEventListener('close', handleClose);
     return () => dialog.removeEventListener('close', handleClose);
   }, []);
@@ -106,32 +116,21 @@ interface ConfirmDialogProps {
   onClose: () => void;
 }
 
-export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', onConfirm, onClose }: ConfirmDialogProps) {
+export function ConfirmDialog({
+  open,
+  title,
+  message,
+  confirmLabel = 'Delete',
+  onConfirm,
+  onClose,
+}: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // Set when the delete saves, and read when the dialog closes. A delete that finishes after a
+  // cancel can still set it, so it is cleared each time the dialog opens.
   const confirmed = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
   useEffect(() => {
-    if (open) {
-      confirmed.current = false;
-      setBusy(false);
-      setError('');
-    }
+    if (open) confirmed.current = false;
   }, [open]);
-
-  async function confirm() {
-    setBusy(true);
-    setError('');
-    try {
-      await onConfirm();
-      confirmed.current = true;
-      onClose();
-    } catch {
-      setError('The delete did not save. Try again.');
-      setBusy(false);
-    }
-  }
 
   return (
     <Dialog
@@ -143,6 +142,54 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', o
       // to the start of the page's content rather than to the top of the page (R21).
       returnFocus={() => (confirmed.current ? document.getElementById('main') : null)}
     >
+      <ConfirmBody
+        message={message}
+        confirmLabel={confirmLabel}
+        cancelRef={cancelRef}
+        onConfirm={async () => {
+          await onConfirm();
+          confirmed.current = true;
+        }}
+        onClose={onClose}
+      />
+    </Dialog>
+  );
+}
+
+/**
+ * The inside of a ConfirmDialog. Dialog renders its content only while open, so the busy and error
+ * state starts fresh each time the dialog opens.
+ */
+function ConfirmBody({
+  message,
+  confirmLabel,
+  cancelRef,
+  onConfirm,
+  onClose,
+}: {
+  message: ReactNode;
+  confirmLabel: string;
+  cancelRef: RefObject<HTMLButtonElement | null>;
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function confirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm();
+      onClose();
+    } catch {
+      setError('The delete did not save. Try again.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
       <div className="confirm-text">{message}</div>
       {error && (
         <p className="form-error" role="alert">
@@ -157,7 +204,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', o
           {confirmLabel}
         </button>
       </div>
-    </Dialog>
+    </>
   );
 }
 

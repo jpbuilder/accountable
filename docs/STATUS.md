@@ -26,11 +26,13 @@ npm run seed
 
 It asks first. `npm run seed -- --yes` skips the question. `npm run seed -- --yes --profile large` loads 500 deals and 1,000 contacts, for capacity checks.
 
-Run every test (Vitest, pytest, then Playwright in the installed Chrome):
+Run every check: formatting, lint, types, the secret scan, then every test with the coverage check (needs gitleaks, `brew install gitleaks` on Mac):
 
 ```
-npm test
+npm run check
 ```
+
+`npm run check:quick` skips the end-to-end tests. `npm run format` fixes the formatting. `npm test` runs only the tests (Vitest, pytest, then Playwright in the installed Chrome).
 
 The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 and 5190 for the restart test) and use databases in `e2e/.tmp/`, so they never touch `data/accountable.db` and can run while `npm run dev` is running.
 
@@ -75,6 +77,12 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 - Day 4 standards, 28 Nov 2026, on the `harness` branch: `docs/STANDARDS.md`, written by the project owner. `AGENTS.md` points to it, and `docs/REVIEW.md` has a pass that checks each change against it.
   - Revised at the owner's request: tool names from outside this project removed; ADRs and README edits replaced by spec section 5 and "leave `README.md` as it is"; the sections on AI features, regulated healthcare, infrastructure, observability and adoption removed; a "Rules for this repository" section added from `TECH_STACK.md` and the spec, plus a test that fails without the fix for every bug fix. The AI section can come back with the AI Copilot in Week 2.
   - `npm test`: all pass (100, 291, 59).
+- Day 4 checks, 29 Nov 2026, on the `harness` branch: `npm run check`, `npm run check:quick` and `npm run format` (spec 4.12). `AGENTS.md` now says to run `npm run check`.
+  - Tools: Prettier, ESLint (recommended JavaScript, typescript-eslint, React Hooks and jsx-a11y rules, complexity 15), ruff (format, default rules and C901 at 15), `tsc`, ty with warnings as errors, gitleaks (`.gitleaks.toml`, which allows the git-ignored `.env`), and coverage of at least 80% for Vitest and pytest.
+  - The frontend moved from TypeScript 7.0 to 6.0, because typescript-eslint does not yet support 7.
+  - Fixes, with no rule weakened: `build_sample_data` split into helpers (the sample data is byte for byte the same); refs no longer read or written during render (`useEffectEvent`, lazy state); the delete dialog's state starts fresh on each open instead of being reset in an effect; the deal form's `submit` split into helpers; the backend's ty errors (a missing inserted id now raises a clear error).
+  - Approved by the owner: a one-line jsx-a11y exception for the table's delegated link handler in `ui/Table.tsx` (spec decision 21), and the copy fix "Its 1 deal stays" when deleting a contact, with a test that fails without it.
+  - Tests: Vitest 100 to 222, pytest 291 to 293. Frontend coverage 85/75/82/86% to 98/95/99/99% (statements, branches, functions, lines); backend 98%.
 
 ## Decisions made during the build
 

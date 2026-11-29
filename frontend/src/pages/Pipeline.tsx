@@ -55,7 +55,16 @@ import {
   type ArrowKey,
   type Location,
 } from '../board';
-import { STAGE_LABELS, formatDate, lateLabel, money, moneyWhole, percent, todayIso, type Stage } from '../format';
+import {
+  STAGE_LABELS,
+  formatDate,
+  lateLabel,
+  money,
+  moneyWhole,
+  percent,
+  todayIso,
+  type Stage,
+} from '../format';
 import { Page, Status } from '../ui/AppShell';
 import { DealForm } from './Deals';
 
@@ -71,7 +80,9 @@ type DragMode = 'pointer' | 'keyboard' | null;
  * The keyboard sensor's arrow keys. Instead of moving the card by an offset, each arrow asks the
  * board where the card goes next and moves it there (`onMove`).
  */
-export function makeCoordinateGetter(onMove: (dealId: number, key: ArrowKey) => void): KeyboardCoordinateGetter {
+export function makeCoordinateGetter(
+  onMove: (dealId: number, key: ArrowKey) => void,
+): KeyboardCoordinateGetter {
   return (event, { active }) => {
     if (!ARROWS.includes(event.code)) return undefined;
     event.preventDefault();
@@ -81,12 +92,19 @@ export function makeCoordinateGetter(onMove: (dealId: number, key: ArrowKey) => 
 }
 
 /** What a screen reader hears when a card is picked up, dropped or put back (R15). */
-export function makeAnnouncements(boardRef: Ref<Board | null>, snapshot: Ref<Board | null>, mode: Ref<DragMode>): Announcements {
-  const name = (id: UniqueIdentifier) => findDeal(boardRef.current!, Number(id))?.name ?? 'The card';
+export function makeAnnouncements(
+  boardRef: Ref<Board | null>,
+  snapshot: Ref<Board | null>,
+  mode: Ref<DragMode>,
+): Announcements {
+  const name = (id: UniqueIdentifier) =>
+    findDeal(boardRef.current!, Number(id))?.name ?? 'The card';
   return {
     onDragStart({ active }) {
       const location = locate(boardRef.current!, Number(active.id));
-      return location ? `Picked up ${name(active.id)}. It is in ${describeLocation(location)}.` : undefined;
+      return location
+        ? `Picked up ${name(active.id)}. It is in ${describeLocation(location)}.`
+        : undefined;
     },
     onDragOver({ active, over }) {
       // Keyboard moves are announced as each arrow key moves the card.
@@ -96,7 +114,9 @@ export function makeAnnouncements(boardRef: Ref<Board | null>, snapshot: Ref<Boa
     },
     onDragEnd({ active }) {
       const location = locate(boardRef.current!, Number(active.id));
-      return location ? `${name(active.id)} was dropped in ${describeLocation(location)}.` : undefined;
+      return location
+        ? `${name(active.id)} was dropped in ${describeLocation(location)}.`
+        : undefined;
     },
     onDragCancel({ active }) {
       const location = snapshot.current ? locate(snapshot.current, Number(active.id)) : null;
@@ -146,7 +166,9 @@ export function PipelinePage() {
   // Keep a card moved by keyboard in view.
   useEffect(() => {
     if (dragMode === 'keyboard' && activeId !== null) {
-      document.querySelector(`[data-deal-id="${activeId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+      document
+        .querySelector(`[data-deal-id="${activeId}"]`)
+        ?.scrollIntoView?.({ block: 'nearest' });
     }
   }, [board, dragMode, activeId]);
 
@@ -161,19 +183,35 @@ export function PipelinePage() {
         if (here) announce(`${name} is already at the edge. It is in ${describeLocation(here)}.`);
         return;
       }
-      const next = moveCard(current, dealId, target.stage, target.index, { today: todayIso(), original: original.current! });
+      const next = moveCard(current, dealId, target.stage, target.index, {
+        today: todayIso(),
+        original: original.current!,
+      });
       setBoard(next);
       announce(`${name} is now in ${describeLocation(locate(next, dealId)!)}.`);
     },
     [announce, setBoard],
   );
 
-  const coordinateGetter = useMemo(() => makeCoordinateGetter(moveByKey), [moveByKey]);
+  // The getter and the announcements read the board through refs, so they are built when dnd-kit
+  // calls them (in its handlers and effects), never during render.
+  const coordinateGetter = useCallback<KeyboardCoordinateGetter>(
+    (event, args) => makeCoordinateGetter(moveByKey)(event, args),
+    [moveByKey],
+  );
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter }),
   );
-  const announcements = useMemo(() => makeAnnouncements(boardRef, snapshot, mode), []);
+  const announcements = useMemo<Announcements>(() => {
+    const say = () => makeAnnouncements(boardRef, snapshot, mode);
+    return {
+      onDragStart: (event) => say().onDragStart(event),
+      onDragOver: (event) => say().onDragOver(event),
+      onDragEnd: (event) => say().onDragEnd(event),
+      onDragCancel: (event) => say().onDragCancel(event),
+    };
+  }, []);
 
   // By mouse: over a column with cards, aim at its closest card; otherwise the column itself.
   // By keyboard: the card stays over itself, because the arrow keys move it on the board.
@@ -187,7 +225,9 @@ export function PipelinePage() {
         const stage = stageOfColumnId(overId);
         const current = boardRef.current;
         if (stage && current) {
-          const ids = current.columns.find((column) => column.stage === stage)!.deals.map((deal) => deal.id);
+          const ids = current.columns
+            .find((column) => column.stage === stage)!
+            .deals.map((deal) => deal.id);
           if (ids.length > 0) {
             const closest = closestCenter({
               ...args,
@@ -221,12 +261,19 @@ export function PipelinePage() {
     const current = boardRef.current;
     if (!over || !current || mode.current === 'keyboard') return;
     const from = locate(current, Number(active.id));
-    const below = !!active.rect.current.translated && active.rect.current.translated.top > over.rect.top + over.rect.height;
+    const below =
+      !!active.rect.current.translated &&
+      active.rect.current.translated.top > over.rect.top + over.rect.height;
     const target = projectedLocation(current, Number(active.id), over.id, below);
     if (!from || !target || target.stage === from.stage) return;
     // Into another column: move the card there now, so the totals change at once (R16).
     movedToNewColumn.current = true;
-    setBoard(moveCard(current, Number(active.id), target.stage, target.index, { today: todayIso(), original: original.current! }));
+    setBoard(
+      moveCard(current, Number(active.id), target.stage, target.index, {
+        today: todayIso(),
+        original: original.current!,
+      }),
+    );
   }
 
   function onDragEnd({ active, over }: DragEndEvent) {
@@ -236,7 +283,10 @@ export function PipelinePage() {
       const target = projectedLocation(current, dealId, over.id);
       const from = locate(current, dealId);
       if (target && from && target.stage === from.stage && target.index !== from.index) {
-        current = moveCard(current, dealId, target.stage, target.index, { today: todayIso(), original: original.current! });
+        current = moveCard(current, dealId, target.stage, target.index, {
+          today: todayIso(),
+          original: original.current!,
+        });
         setBoard(current);
       }
     }
@@ -272,7 +322,11 @@ export function PipelinePage() {
     const latest = () => sequence === moveSequence.current;
     const dragging = () => mode.current !== null;
     try {
-      const result = await api.move({ deal_id: dealId, stage: location.stage, position: location.index });
+      const result = await api.move({
+        deal_id: dealId,
+        stage: location.stage,
+        position: location.index,
+      });
       if (latest()) {
         // The board effect takes this after a drag that ends without a move.
         queryClient.setQueryData(keys.pipeline, result);
@@ -289,7 +343,11 @@ export function PipelinePage() {
       if (pendingMoves.current === 0 && reconcile.current) {
         reconcile.current = false;
         try {
-          const fresh = await queryClient.fetchQuery({ queryKey: keys.pipeline, queryFn: api.pipeline, staleTime: 0 });
+          const fresh = await queryClient.fetchQuery({
+            queryKey: keys.pipeline,
+            queryFn: api.pipeline,
+            staleTime: 0,
+          });
           // During a drag the board effect takes it when the drag ends.
           if (!dragging() && pendingMoves.current === 0) setBoard(fresh);
         } catch {
@@ -332,7 +390,10 @@ export function PipelinePage() {
             sensors={sensors}
             collisionDetection={collisionDetection}
             measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-            accessibility={{ announcements, screenReaderInstructions: { draggable: SCREEN_READER_INSTRUCTIONS } }}
+            accessibility={{
+              announcements,
+              screenReaderInstructions: { draggable: SCREEN_READER_INSTRUCTIONS },
+            }}
             onDragStart={onDragStart}
             onDragOver={onDragOver}
             onDragEnd={onDragEnd}
@@ -349,12 +410,19 @@ export function PipelinePage() {
               ))}
             </div>
             {/* By keyboard the card moves in place, so only a mouse drag shows the floating card. */}
-            <DragOverlay>{activeDeal && dragMode === 'pointer' ? <CardBody deal={activeDeal} overlay /> : null}</DragOverlay>
+            <DragOverlay>
+              {activeDeal && dragMode === 'pointer' ? <CardBody deal={activeDeal} overlay /> : null}
+            </DragOverlay>
           </DndContext>
           <LiveRegion id="pipeline-moves" announcement={announcement} ariaLiveType="assertive" />
         </>
       )}
-      <DealForm open={addStage !== null} deal={null} fixedStage={addStage ?? undefined} onClose={() => setAddStage(null)} />
+      <DealForm
+        open={addStage !== null}
+        deal={null}
+        fixedStage={addStage ?? undefined}
+        onClose={() => setAddStage(null)}
+      />
     </Page>
   );
 }
@@ -369,7 +437,10 @@ export function BoardColumn({
   keyboardDrag?: boolean;
 }) {
   const label = STAGE_LABELS[column.stage];
-  const { setNodeRef, isOver } = useDroppable({ id: columnId(column.stage), data: { type: 'column', stage: column.stage } });
+  const { setNodeRef, isOver } = useDroppable({
+    id: columnId(column.stage),
+    data: { type: 'column', stage: column.stage },
+  });
   const ids = column.deals.map((deal) => deal.id);
   const headingId = `lane-${column.stage}`;
   return (
@@ -382,15 +453,23 @@ export function BoardColumn({
         </span>
       </h2>
       <div className="lane-v">
-        <span className="visually-hidden">Value</span>{' '}
-        {money(column.totals.value_cents)}
+        <span className="visually-hidden">Value</span> {money(column.totals.value_cents)}
       </div>
       <div className="lane-e">Expected {money(column.totals.expected_revenue_cents)}</div>
-      <button type="button" className="add-in-lane" onClick={onAdd} aria-label={`Add deal to ${label}`}>
+      <button
+        type="button"
+        className="add-in-lane"
+        onClick={onAdd}
+        aria-label={`Add deal to ${label}`}
+      >
         + Add deal
       </button>
       <SortableContext id={column.stage} items={ids} strategy={verticalListSortingStrategy}>
-        <ul ref={setNodeRef} className={`lane-cards${isOver ? ' is-over' : ''}`} aria-label={`${label} deals`}>
+        <ul
+          ref={setNodeRef}
+          className={`lane-cards${isOver ? ' is-over' : ''}`}
+          aria-label={`${label} deals`}
+        >
           {column.deals.length === 0 && <li className="lane-empty">No deals in this stage.</li>}
           {column.deals.map((deal) => (
             <DealCard key={deal.id} deal={deal} keyboardDrag={keyboardDrag} />
@@ -402,7 +481,15 @@ export function BoardColumn({
 }
 
 function DealCard({ deal, keyboardDrag }: { deal: Deal; keyboardDrag: boolean }) {
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: deal.id,
     data: { type: 'card', stage: deal.stage },
     attributes: { roleDescription: 'movable card' },
@@ -467,7 +554,9 @@ function GripIcon() {
   return (
     <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
       {[3, 7, 11].map((y) =>
-        [4.5, 9.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" fill="currentColor" />),
+        [4.5, 9.5].map((x) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" fill="currentColor" />
+        )),
       )}
     </svg>
   );

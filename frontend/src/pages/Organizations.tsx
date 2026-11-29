@@ -3,27 +3,78 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Organization, type OrganizationImpact } from '../api';
+import {
+  ApiError,
+  api,
+  keys,
+  refreshAfterDelete,
+  refreshAll,
+  type Organization,
+  type OrganizationImpact,
+} from '../api';
 import { formatDate, money, plural } from '../format';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import { changedFields, checkLength, checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
+import {
+  changedFields,
+  checkLength,
+  checkName,
+  Field,
+  focusFirstError,
+  onlyErrors,
+  placeErrors,
+} from '../ui/Field';
 import { LatePill, StagePill, StatusPill } from '../ui/Pill';
 import { DataTable, TableLink, SearchBox, useListState, type Column } from '../ui/Table';
 
-export const INDUSTRY_SUGGESTIONS = ['Software', 'Manufacturing', 'Retail', 'Healthcare', 'Logistics', 'Professional services'];
+export const INDUSTRY_SUGGESTIONS = [
+  'Software',
+  'Manufacturing',
+  'Retail',
+  'Healthcare',
+  'Logistics',
+  'Professional services',
+];
 
 const COLUMNS: Column<Organization>[] = [
-  { id: 'name', header: 'Name', sortKey: 'name', cell: (row) => <TableLink to={`/organizations/${row.id}`}>{row.name}</TableLink> },
-  { id: 'industry', header: 'Industry', sortKey: 'industry', cell: (row) => row.industry || <span className="muted">None</span> },
-  { id: 'website', header: 'Website', sortKey: 'website', cell: (row) => row.website || <span className="muted">None</span> },
-  { id: 'contacts', header: 'Contacts', sortKey: 'contacts', numeric: true, cell: (row) => <span className="num">{row.contacts_count}</span> },
-  { id: 'deals', header: 'Deals', sortKey: 'deals', numeric: true, cell: (row) => <span className="num">{row.deals_count}</span> },
+  {
+    id: 'name',
+    header: 'Name',
+    sortKey: 'name',
+    cell: (row) => <TableLink to={`/organizations/${row.id}`}>{row.name}</TableLink>,
+  },
+  {
+    id: 'industry',
+    header: 'Industry',
+    sortKey: 'industry',
+    cell: (row) => row.industry || <span className="muted">None</span>,
+  },
+  {
+    id: 'website',
+    header: 'Website',
+    sortKey: 'website',
+    cell: (row) => row.website || <span className="muted">None</span>,
+  },
+  {
+    id: 'contacts',
+    header: 'Contacts',
+    sortKey: 'contacts',
+    numeric: true,
+    cell: (row) => <span className="num">{row.contacts_count}</span>,
+  },
+  {
+    id: 'deals',
+    header: 'Deals',
+    sortKey: 'deals',
+    numeric: true,
+    cell: (row) => <span className="num">{row.deals_count}</span>,
+  },
 ];
 
 /** "Its 4 contacts and 3 deals stay. They will no longer link to an organization." (R8) */
 export function organizationImpactText(impact: OrganizationImpact): string {
-  if (impact.contacts === 0 && impact.deals === 0) return 'It has no contacts or deals. Only the organization is deleted.';
+  if (impact.contacts === 0 && impact.deals === 0)
+    return 'It has no contacts or deals. Only the organization is deleted.';
   return `Its ${plural(impact.contacts, 'contact')} and ${plural(impact.deals, 'deal')} stay. They will no longer link to an organization.`;
 }
 
@@ -58,14 +109,21 @@ export function OrganizationsPage() {
     queryFn: () => api.organizations(params),
     placeholderData: keepPreviousData,
   });
-  const [form, setForm] = useState<{ open: boolean; organization: Organization | null }>({ open: false, organization: null });
+  const [form, setForm] = useState<{ open: boolean; organization: Organization | null }>({
+    open: false,
+    organization: null,
+  });
   const remove = useDeleteOrganization();
 
   return (
     <Page
       title="Organizations"
       actions={
-        <button type="button" className="btn btn-primary" onClick={() => setForm({ open: true, organization: null })}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setForm({ open: true, organization: null })}
+        >
           Add organization
         </button>
       }
@@ -87,7 +145,11 @@ export function OrganizationsPage() {
           empty={list.q ? 'No organizations match this search.' : 'No organizations yet.'}
         />
       )}
-      <OrganizationForm open={form.open} organization={form.organization} onClose={() => setForm({ open: false, organization: null })} />
+      <OrganizationForm
+        open={form.open}
+        organization={form.organization}
+        onClose={() => setForm({ open: false, organization: null })}
+      />
       {remove.dialog}
     </Page>
   );
@@ -96,12 +158,22 @@ export function OrganizationsPage() {
 export function OrganizationDetailPage() {
   const id = parseRecordId(useParams().id);
   const navigate = useNavigate();
-  const query = useQuery({ queryKey: keys.organization(id ?? 0), queryFn: () => api.organization(id!), enabled: id !== null });
+  const query = useQuery({
+    queryKey: keys.organization(id ?? 0),
+    queryFn: () => api.organization(id!),
+    enabled: id !== null,
+  });
   const [editing, setEditing] = useState(false);
   const remove = useDeleteOrganization(() => navigate('/organizations'));
 
   if (id === null || (query.error instanceof ApiError && query.error.status === 404)) {
-    return <MissingRecord title="Organization not found" back="/organizations" backLabel="Organizations" />;
+    return (
+      <MissingRecord
+        title="Organization not found"
+        back="/organizations"
+        backLabel="Organizations"
+      />
+    );
   }
   if (!query.data) return <Status loading={query.isPending} error={query.error} />;
   const organization = query.data;
@@ -131,7 +203,9 @@ export function OrganizationDetailPage() {
             <dt>Website</dt>
             <dd>{organization.website || <span className="muted">None</span>}</dd>
             <dt>Notes</dt>
-            <dd className="notes-text">{organization.notes || <span className="muted">None</span>}</dd>
+            <dd className="notes-text">
+              {organization.notes || <span className="muted">None</span>}
+            </dd>
           </dl>
         </section>
         <div className="c7 stack-gap">
@@ -145,7 +219,9 @@ export function OrganizationDetailPage() {
                 {organization.contacts.map((contact) => (
                   <li key={contact.id}>
                     <Link to={`/contacts/${contact.id}`}>{contact.name}</Link>
-                    <span className="o">{contact.job_title || contact.email || 'No job title'}</span>
+                    <span className="o">
+                      {contact.job_title || contact.email || 'No job title'}
+                    </span>
                     <span className="right">
                       <StatusPill status={contact.status} />
                     </span>
@@ -165,7 +241,8 @@ export function OrganizationDetailPage() {
                   <li key={deal.id}>
                     <Link to={`/deals/${deal.id}`}>{deal.name}</Link>
                     <span className="o">
-                      <span className="num">{money(deal.value_cents)}</span>, closes {formatDate(deal.close_date)}
+                      <span className="num">{money(deal.value_cents)}</span>, closes{' '}
+                      {formatDate(deal.close_date)}
                     </span>
                     <span className="right">
                       {deal.is_late && <LatePill daysLate={deal.days_late} />}
@@ -178,7 +255,11 @@ export function OrganizationDetailPage() {
           </section>
         </div>
       </div>
-      <OrganizationForm open={editing} organization={organization} onClose={() => setEditing(false)} />
+      <OrganizationForm
+        open={editing}
+        organization={organization}
+        onClose={() => setEditing(false)}
+      />
       {remove.dialog}
     </Page>
   );
@@ -192,13 +273,27 @@ interface OrganizationFormProps {
 
 export function OrganizationForm({ open, organization, onClose }: OrganizationFormProps) {
   return (
-    <Dialog open={open} title={organization ? `Edit ${organization.name}` : 'Add organization'} onClose={onClose}>
-      <OrganizationFields key={organization?.id ?? 'new'} organization={organization} onClose={onClose} />
+    <Dialog
+      open={open}
+      title={organization ? `Edit ${organization.name}` : 'Add organization'}
+      onClose={onClose}
+    >
+      <OrganizationFields
+        key={organization?.id ?? 'new'}
+        organization={organization}
+        onClose={onClose}
+      />
     </Dialog>
   );
 }
 
-function OrganizationFields({ organization, onClose }: { organization: Organization | null; onClose: () => void }) {
+function OrganizationFields({
+  organization,
+  onClose,
+}: {
+  organization: Organization | null;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState({
@@ -238,7 +333,8 @@ function OrganizationFields({ organization, onClose }: { organization: Organizat
     setBusy(true);
     try {
       // An edit sends only what changed, so a form opened on older data cannot undo a later change.
-      if (organization) await api.updateOrganization(organization.id, changedFields(body, { ...organization }));
+      if (organization)
+        await api.updateOrganization(organization.id, changedFields(body, { ...organization }));
       else await api.createOrganization(body);
       await refreshAll(queryClient);
       onClose();
@@ -256,12 +352,20 @@ function OrganizationFields({ organization, onClose }: { organization: Organizat
     <form ref={formRef} onSubmit={submit} noValidate>
       <div className="form-grid">
         <Field label="Name" error={errors.name} className="wide">
-          {(control) => <input {...control} value={values.name} onChange={set('name')} autoComplete="off" />}
+          {(control) => (
+            <input {...control} value={values.name} onChange={set('name')} autoComplete="off" />
+          )}
         </Field>
         <Field label="Industry" error={errors.industry}>
           {(control) => (
             <>
-              <input {...control} value={values.industry} onChange={set('industry')} list="industry-options" autoComplete="off" />
+              <input
+                {...control}
+                value={values.industry}
+                onChange={set('industry')}
+                list="industry-options"
+                autoComplete="off"
+              />
               <datalist id="industry-options">
                 {INDUSTRY_SUGGESTIONS.map((industry) => (
                   <option key={industry} value={industry} />
@@ -271,7 +375,14 @@ function OrganizationFields({ organization, onClose }: { organization: Organizat
           )}
         </Field>
         <Field label="Website" error={errors.website}>
-          {(control) => <input {...control} value={values.website} onChange={set('website')} autoComplete="off" />}
+          {(control) => (
+            <input
+              {...control}
+              value={values.website}
+              onChange={set('website')}
+              autoComplete="off"
+            />
+          )}
         </Field>
         <Field label="Notes" error={errors.notes} className="wide">
           {(control) => <textarea {...control} value={values.notes} onChange={set('notes')} />}

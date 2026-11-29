@@ -4,7 +4,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Deal, type DealImpact } from '../api';
+import {
+  ApiError,
+  api,
+  keys,
+  refreshAfterDelete,
+  refreshAll,
+  type Deal,
+  type DealImpact,
+} from '../api';
 import {
   STAGES,
   STAGE_LABELS,
@@ -23,28 +31,66 @@ import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
 import { checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
 import { LatePill, StagePill } from '../ui/Pill';
-import { DataTable, TableLink, FilterTabs, SearchBox, useListState, type Column } from '../ui/Table';
+import {
+  DataTable,
+  TableLink,
+  FilterTabs,
+  SearchBox,
+  useListState,
+  type Column,
+} from '../ui/Table';
 import { TimelinePanel } from '../ui/Timeline';
 import { useOrganizationOptions } from './Contacts';
 
 const COLUMNS: Column<Deal>[] = [
-  { id: 'name', header: 'Name', sortKey: 'name', cell: (row) => <TableLink to={`/deals/${row.id}`}>{row.name}</TableLink> },
+  {
+    id: 'name',
+    header: 'Name',
+    sortKey: 'name',
+    cell: (row) => <TableLink to={`/deals/${row.id}`}>{row.name}</TableLink>,
+  },
   {
     id: 'organization',
     header: 'Organization',
     sortKey: 'organization',
     cell: (row) =>
-      row.organization_id ? <TableLink to={`/organizations/${row.organization_id}`}>{row.organization_name}</TableLink> : <span className="muted">None</span>,
+      row.organization_id ? (
+        <TableLink to={`/organizations/${row.organization_id}`}>{row.organization_name}</TableLink>
+      ) : (
+        <span className="muted">None</span>
+      ),
   },
   {
     id: 'contact',
     header: 'Main contact',
     sortKey: 'contact',
-    cell: (row) => (row.contact_id ? <TableLink to={`/contacts/${row.contact_id}`}>{row.contact_name}</TableLink> : <span className="muted">None</span>),
+    cell: (row) =>
+      row.contact_id ? (
+        <TableLink to={`/contacts/${row.contact_id}`}>{row.contact_name}</TableLink>
+      ) : (
+        <span className="muted">None</span>
+      ),
   },
-  { id: 'stage', header: 'Stage', sortKey: 'stage', cell: (row) => <StagePill stage={row.stage} /> },
-  { id: 'value', header: 'Value, USD', sortKey: 'value', numeric: true, cell: (row) => <span className="num">{money(row.value_cents)}</span> },
-  { id: 'probability', header: 'Probability', sortKey: 'probability', numeric: true, cell: (row) => <span className="num">{percent(row.probability)}</span> },
+  {
+    id: 'stage',
+    header: 'Stage',
+    sortKey: 'stage',
+    cell: (row) => <StagePill stage={row.stage} />,
+  },
+  {
+    id: 'value',
+    header: 'Value, USD',
+    sortKey: 'value',
+    numeric: true,
+    cell: (row) => <span className="num">{money(row.value_cents)}</span>,
+  },
+  {
+    id: 'probability',
+    header: 'Probability',
+    sortKey: 'probability',
+    numeric: true,
+    cell: (row) => <span className="num">{percent(row.probability)}</span>,
+  },
   {
     id: 'expected',
     header: 'Expected revenue, USD',
@@ -65,11 +111,15 @@ const COLUMNS: Column<Deal>[] = [
   },
 ];
 
-const FILTERS = [{ value: 'all', label: 'All' }, ...STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] }))];
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  ...STAGES.map((stage) => ({ value: stage, label: STAGE_LABELS[stage] })),
+];
 
 /** "Its 5 activities and 2 stage changes will be deleted." (R8) */
 export function dealImpactText(impact: DealImpact): string {
-  if (impact.activities === 0 && impact.stage_changes === 0) return 'It has no activities or stage changes. Only the deal is deleted.';
+  if (impact.activities === 0 && impact.stage_changes === 0)
+    return 'It has no activities or stage changes. Only the deal is deleted.';
   return `Its ${plural(impact.activities, 'activity', 'activities')} and ${plural(impact.stage_changes, 'stage change')} will be deleted.`;
 }
 
@@ -100,15 +150,26 @@ export function DealsPage() {
   // Deals sort by close date, soonest first, by default (R6).
   const list = useListState({ sort: 'close_date' });
   const params = { q: list.q, stage: list.filter, sort: list.sort, order: list.order };
-  const query = useQuery({ queryKey: keys.deals(params), queryFn: () => api.deals(params), placeholderData: keepPreviousData });
-  const [form, setForm] = useState<{ open: boolean; deal: Deal | null }>({ open: false, deal: null });
+  const query = useQuery({
+    queryKey: keys.deals(params),
+    queryFn: () => api.deals(params),
+    placeholderData: keepPreviousData,
+  });
+  const [form, setForm] = useState<{ open: boolean; deal: Deal | null }>({
+    open: false,
+    deal: null,
+  });
   const remove = useDeleteDeal();
 
   return (
     <Page
       title="Deals"
       actions={
-        <button type="button" className="btn btn-primary" onClick={() => setForm({ open: true, deal: null })}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setForm({ open: true, deal: null })}
+        >
           Add deal
         </button>
       }
@@ -116,7 +177,12 @@ export function DealsPage() {
       <div className="tools">
         <div className="tools-left">
           <SearchBox label="Search deals" value={list.q} onChange={list.setQ} />
-          <FilterTabs label="Filter by stage" options={FILTERS} value={list.filter} onChange={list.setFilter} />
+          <FilterTabs
+            label="Filter by stage"
+            options={FILTERS}
+            value={list.filter}
+            onChange={list.setFilter}
+          />
         </div>
       </div>
       <Status loading={query.isPending} error={query.error} />
@@ -134,7 +200,11 @@ export function DealsPage() {
         />
       )}
       {/* A deal added from the Deals page starts at New (decision 15). */}
-      <DealForm open={form.open} deal={form.deal} onClose={() => setForm({ open: false, deal: null })} />
+      <DealForm
+        open={form.open}
+        deal={form.deal}
+        onClose={() => setForm({ open: false, deal: null })}
+      />
       {remove.dialog}
     </Page>
   );
@@ -143,7 +213,11 @@ export function DealsPage() {
 export function DealDetailPage() {
   const id = parseRecordId(useParams().id);
   const navigate = useNavigate();
-  const query = useQuery({ queryKey: keys.deal(id ?? 0), queryFn: () => api.deal(id!), enabled: id !== null });
+  const query = useQuery({
+    queryKey: keys.deal(id ?? 0),
+    queryFn: () => api.deal(id!),
+    enabled: id !== null,
+  });
   const [editing, setEditing] = useState(false);
   const remove = useDeleteDeal(() => navigate('/deals'));
 
@@ -181,10 +255,20 @@ export function DealDetailPage() {
           <dl className="fields">
             <dt>Organization</dt>
             <dd>
-              {deal.organization ? <Link to={`/organizations/${deal.organization.id}`}>{deal.organization.name}</Link> : <span className="muted">None</span>}
+              {deal.organization ? (
+                <Link to={`/organizations/${deal.organization.id}`}>{deal.organization.name}</Link>
+              ) : (
+                <span className="muted">None</span>
+              )}
             </dd>
             <dt>Main contact</dt>
-            <dd>{deal.contact ? <Link to={`/contacts/${deal.contact.id}`}>{deal.contact.name}</Link> : <span className="muted">None</span>}</dd>
+            <dd>
+              {deal.contact ? (
+                <Link to={`/contacts/${deal.contact.id}`}>{deal.contact.name}</Link>
+              ) : (
+                <span className="muted">None</span>
+              )}
+            </dd>
             <dt>Stage</dt>
             <dd>{STAGE_LABELS[deal.stage]}</dd>
             <dt>Value</dt>
@@ -216,10 +300,19 @@ interface DealFormProps {
 }
 
 export function DealForm({ open, deal, onClose, fixedStage }: DealFormProps) {
-  const title = deal ? `Edit ${deal.name}` : fixedStage ? `Add deal to ${STAGE_LABELS[fixedStage]}` : 'Add deal';
+  const title = deal
+    ? `Edit ${deal.name}`
+    : fixedStage
+      ? `Add deal to ${STAGE_LABELS[fixedStage]}`
+      : 'Add deal';
   return (
     <Dialog open={open} title={title} onClose={onClose}>
-      <DealFields key={deal?.id ?? `new-${fixedStage ?? ''}`} deal={deal} onClose={onClose} fixedStage={fixedStage} />
+      <DealFields
+        key={deal?.id ?? `new-${fixedStage ?? ''}`}
+        deal={deal}
+        onClose={onClose}
+        fixedStage={fixedStage}
+      />
     </Dialog>
   );
 }
@@ -269,7 +362,15 @@ function initialValues(deal: Deal | null, fixedStage?: Stage): DealValues {
 }
 
 // The fields the deal form shows, each with its error beside it.
-const DEAL_FIELDS = ['name', 'stage', 'value_cents', 'probability', 'close_date', 'organization_id', 'contact_id'];
+const DEAL_FIELDS = [
+  'name',
+  'stage',
+  'value_cents',
+  'probability',
+  'close_date',
+  'organization_id',
+  'contact_id',
+];
 
 export function validateDeal(values: DealValues): Record<string, string> {
   const cents = parseAmount(values.value);
@@ -292,13 +393,82 @@ export function validateDeal(values: DealValues): Record<string, string> {
   });
 }
 
-function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose: () => void; fixedStage?: Stage }) {
+/** The deal the form's values describe. A probability is sent only when one was typed (R13). */
+function dealFromValues(values: DealValues, probabilityTouched: boolean): Partial<Deal> {
+  const full: Partial<Deal> = {
+    name: values.name.trim(),
+    stage: values.stage,
+    value_cents: parseAmount(values.value)!,
+    close_date: values.close_date,
+    organization_id: values.organization_id ? Number(values.organization_id) : null,
+    contact_id: values.contact_id ? Number(values.contact_id) : null,
+  };
+  if (probabilityTouched && values.probability.trim() !== '')
+    full.probability = Number(values.probability);
+  return full;
+}
+
+/**
+ * For an edit, only what changed, so a stage change can set the probability and close date
+ * (R13, R14).
+ */
+function dealChanges(
+  full: Partial<Deal>,
+  deal: Deal,
+  closeTouched: boolean,
+  before: DealValues,
+): Partial<Deal> {
+  const body: Partial<Deal> = {};
+  if (full.name !== deal.name) body.name = full.name;
+  if (full.stage !== deal.stage) body.stage = full.stage;
+  if (full.value_cents !== deal.value_cents) body.value_cents = full.value_cents;
+  // A shown default is not sent, so the server applies R14 itself.
+  if (closeTouched && full.close_date !== before.close_date) body.close_date = full.close_date;
+  if (full.organization_id !== deal.organization_id) body.organization_id = full.organization_id;
+  if (full.contact_id !== deal.contact_id) body.contact_id = full.contact_id;
+  if (
+    full.probability !== undefined &&
+    (full.probability !== deal.probability || full.stage !== deal.stage)
+  ) {
+    body.probability = full.probability;
+  }
+  return body;
+}
+
+/** Where a failed save's errors go: beside their fields, or one message for the form. */
+function saveErrors(
+  error: unknown,
+  fixedStage?: Stage,
+): { errors: Record<string, string>; formError: string } {
+  if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
+    // With a fixed stage there is no stage field, so a stage error is shown for the whole form.
+    return placeErrors(
+      error.fields,
+      fixedStage ? DEAL_FIELDS.filter((field) => field !== 'stage') : DEAL_FIELDS,
+    );
+  }
+  return { errors: {}, formError: 'The deal did not save. Try again.' };
+}
+
+function DealFields({
+  deal,
+  onClose,
+  fixedStage,
+}: {
+  deal: Deal | null;
+  onClose: () => void;
+  fixedStage?: Stage;
+}) {
   const queryClient = useQueryClient();
   const organizations = useOrganizationOptions();
-  const contacts = useQuery({ queryKey: keys.allContacts, queryFn: () => api.contacts({ sort: 'name' }) });
+  const contacts = useQuery({
+    queryKey: keys.allContacts,
+    queryFn: () => api.contacts({ sort: 'name' }),
+  });
   const formRef = useRef<HTMLFormElement>(null);
-  const initial = useRef(initialValues(deal, fixedStage));
-  const [values, setValues] = useState<DealValues>(initial.current);
+  // The values the form opened with, kept for the whole life of the form (it is keyed by deal).
+  const [initial] = useState(() => initialValues(deal, fixedStage));
+  const [values, setValues] = useState<DealValues>(initial);
   // A probability typed by hand is sent; otherwise the server applies the stage's usual one (R13).
   const [probabilityTouched, setProbabilityTouched] = useState(false);
   // Likewise a typed close date; otherwise the form shows the date the save will give.
@@ -319,7 +489,9 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
       ...current,
       stage,
       // Show the probability the save will give, unless one was typed (R13).
-      probability: probabilityTouched ? current.probability : String(stage === initial.current.stage && deal ? deal.probability : usualProbability(stage)),
+      probability: probabilityTouched
+        ? current.probability
+        : String(stage === initial.stage && deal ? deal.probability : usualProbability(stage)),
       close_date: closeTouched ? current.close_date : defaultCloseDate(stage, deal),
     }));
   }
@@ -330,44 +502,18 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length > 0) return;
-    const full: Partial<Deal> = {
-      name: values.name.trim(),
-      stage: values.stage,
-      value_cents: parseAmount(values.value)!,
-      close_date: values.close_date,
-      organization_id: values.organization_id ? Number(values.organization_id) : null,
-      contact_id: values.contact_id ? Number(values.contact_id) : null,
-    };
-    if (probabilityTouched && values.probability.trim() !== '') full.probability = Number(values.probability);
-    let body: Partial<Deal> = full;
-    if (deal) {
-      // Send only what changed, so a stage change can set the probability and close date (R13, R14).
-      const before = initial.current;
-      body = {};
-      if (full.name !== deal.name) body.name = full.name;
-      if (full.stage !== deal.stage) body.stage = full.stage;
-      if (full.value_cents !== deal.value_cents) body.value_cents = full.value_cents;
-      // A shown default is not sent, so the server applies R14 itself.
-      if (closeTouched && values.close_date !== before.close_date) body.close_date = full.close_date;
-      if (full.organization_id !== deal.organization_id) body.organization_id = full.organization_id;
-      if (full.contact_id !== deal.contact_id) body.contact_id = full.contact_id;
-      if (full.probability !== undefined && (full.probability !== deal.probability || full.stage !== deal.stage)) {
-        body.probability = full.probability;
-      }
-    }
+    const full = dealFromValues(values, probabilityTouched);
     setBusy(true);
     try {
-      if (deal) await api.updateDeal(deal.id, body);
-      else await api.createDeal(body);
+      if (deal) await api.updateDeal(deal.id, dealChanges(full, deal, closeTouched, initial));
+      else await api.createDeal(full);
       await refreshAll(queryClient);
       onClose();
     } catch (error) {
       setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
-        const placed = placeErrors(error.fields, fixedStage ? DEAL_FIELDS.filter((field) => field !== 'stage') : DEAL_FIELDS);
-        setErrors(placed.errors);
-        setFormError(placed.formError);
-      } else setFormError('The deal did not save. Try again.');
+      const shown = saveErrors(error, fixedStage);
+      setErrors(shown.errors);
+      setFormError(shown.formError);
     }
   }
 
@@ -375,7 +521,9 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
     <form ref={formRef} onSubmit={submit} noValidate>
       <div className="form-grid">
         <Field label="Name" error={errors.name} className="wide">
-          {(control) => <input {...control} value={values.name} onChange={set('name')} autoComplete="off" />}
+          {(control) => (
+            <input {...control} value={values.name} onChange={set('name')} autoComplete="off" />
+          )}
         </Field>
         {fixedStage ? (
           <div className="field">
@@ -387,7 +535,11 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
         ) : (
           <Field label="Stage" error={errors.stage}>
             {(control) => (
-              <select {...control} value={values.stage} onChange={(event) => setStage(event.target.value as Stage)}>
+              <select
+                {...control}
+                value={values.stage}
+                onChange={(event) => setStage(event.target.value as Stage)}
+              >
                 {STAGES.map((stage) => (
                   <option key={stage} value={stage}>
                     {STAGE_LABELS[stage]}
@@ -398,9 +550,22 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
           </Field>
         )}
         <Field label="Value, USD" error={errors.value_cents}>
-          {(control) => <input {...control} inputMode="decimal" value={values.value} onChange={set('value')} autoComplete="off" placeholder="12500" />}
+          {(control) => (
+            <input
+              {...control}
+              inputMode="decimal"
+              value={values.value}
+              onChange={set('value')}
+              autoComplete="off"
+              placeholder="12500"
+            />
+          )}
         </Field>
-        <Field label="Probability of close, %" error={errors.probability} hint={`Usual for ${STAGE_LABELS[values.stage]}: ${usualProbability(values.stage)}%`}>
+        <Field
+          label="Probability of close, %"
+          error={errors.probability}
+          hint={`Usual for ${STAGE_LABELS[values.stage]}: ${usualProbability(values.stage)}%`}
+        >
           {(control) => (
             <input
               {...control}
@@ -447,7 +612,9 @@ function DealFields({ deal, onClose, fixedStage }: { deal: Deal | null; onClose:
               <option value="">No main contact</option>
               {contacts.data?.map((contact) => (
                 <option key={contact.id} value={contact.id}>
-                  {contact.organization_name ? `${contact.name} (${contact.organization_name})` : contact.name}
+                  {contact.organization_name
+                    ? `${contact.name} (${contact.organization_name})`
+                    : contact.name}
                 </option>
               ))}
             </select>

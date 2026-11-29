@@ -12,7 +12,7 @@ from app.crm.records import FieldError, NotFound
 from app.crm.rules import TimelineKey
 from app.crm.schemas import ActivityCreate, ActivityUpdate
 from app.crm.tables import activities, contacts, deals, stage_changes
-from app.db import utc_timestamp, write_transaction
+from app.db import inserted_id, utc_timestamp, write_transaction
 
 
 def _activity(row: Mapping[str, Any]) -> dict:
@@ -43,25 +43,30 @@ def create_activity(engine: Engine, data: ActivityCreate) -> dict:
         raise FieldError("contact_id", "Choose a contact or a deal, not both.")
     with write_transaction(engine) as conn:
         if data.contact_id is not None:
-            if conn.execute(select(contacts.c.id).where(contacts.c.id == data.contact_id)).first() is None:
+            if (
+                conn.execute(select(contacts.c.id).where(contacts.c.id == data.contact_id)).first()
+                is None
+            ):
                 raise FieldError("contact_id", "This contact does not exist.")
         elif conn.execute(select(deals.c.id).where(deals.c.id == data.deal_id)).first() is None:
             raise FieldError("deal_id", "This deal does not exist.")
         now = utc_timestamp()
-        activity_id = conn.execute(
-            insert(activities).values(
-                type=data.type,
-                contact_id=data.contact_id,
-                deal_id=data.deal_id,
-                description=data.description,
-                occurred_at=utc_timestamp(data.occurred_at) if data.occurred_at else now,
-                follow_up_date=data.follow_up_date,
-                # Done only means something for a follow-up.
-                is_done=data.is_done if data.follow_up_date is not None else False,
-                created_at=now,
-                updated_at=now,
+        activity_id = inserted_id(
+            conn.execute(
+                insert(activities).values(
+                    type=data.type,
+                    contact_id=data.contact_id,
+                    deal_id=data.deal_id,
+                    description=data.description,
+                    occurred_at=utc_timestamp(data.occurred_at) if data.occurred_at else now,
+                    follow_up_date=data.follow_up_date,
+                    # Done only means something for a follow-up.
+                    is_done=data.is_done if data.follow_up_date is not None else False,
+                    created_at=now,
+                    updated_at=now,
+                )
             )
-        ).inserted_primary_key[0]
+        )
         return _get(conn, activity_id)
 
 
@@ -70,7 +75,9 @@ def update_activity(engine: Engine, activity_id: int, data: ActivityUpdate) -> d
     values = data.model_dump(exclude_unset=True)
     for field in ("type", "description", "occurred_at", "is_done"):
         if field in values and values[field] is None:
-            message = "Enter a description." if field == "description" else "This field is required."
+            message = (
+                "Enter a description." if field == "description" else "This field is required."
+            )
             raise FieldError(field, message)
     if "occurred_at" in values:
         values["occurred_at"] = utc_timestamp(values["occurred_at"])

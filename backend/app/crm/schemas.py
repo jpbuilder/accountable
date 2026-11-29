@@ -33,7 +33,9 @@ EMAIL_SHAPE = re.compile(r"^[^@\s]+@[^@\s]+$")
 
 
 def _error(message: str) -> PydanticCustomError:
-    return PydanticCustomError("invalid", message)
+    # Pydantic fills the template from the context, so the message is passed as a value. A message
+    # used as the template itself would have any braces in it read as placeholders.
+    return PydanticCustomError("invalid", "{message}", {"message": message})
 
 
 def _trim(value: object) -> object:

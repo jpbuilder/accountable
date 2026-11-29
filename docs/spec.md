@@ -222,6 +222,12 @@ The stack comes from [TECH_STACK.md](TECH_STACK.md). Each library below replaces
 | Frontend tests | Vitest and Testing Library |
 | Backend tests | pytest and FastAPI's test client, with `httpx2` (Starlette's test client asks for it and warns about `httpx`) |
 | End-to-end tests | Playwright Test with the installed Google Chrome, and @axe-core/playwright |
+| Coverage | `@vitest/coverage-v8` for the frontend, `pytest-cov` for the backend |
+| Formatting and lint | Prettier and ESLint (the recommended JavaScript, typescript-eslint, React Hooks and jsx-a11y rules) for the frontend; ruff for the backend |
+| Type checks | `tsc` for the frontend; ty for the backend |
+| Secret scan | gitleaks, installed on the machine, not through npm or uv |
+
+The frontend uses TypeScript 6.0. typescript-eslint does not yet support TypeScript 7, which has no JavaScript API for it to use.
 
 The lock files pin the versions.
 
@@ -229,7 +235,8 @@ Repository layout:
 
 ```
 package.json              npm scripts; workspace: frontend
-pyproject.toml, uv.lock   Python project at the repo root (TECH_STACK.md)
+pyproject.toml, uv.lock   Python project at the repo root (TECH_STACK.md), with the ruff, ty and coverage settings
+.gitleaks.toml           the secret scan: gitleaks' default rules, with the git-ignored .env allowed
 AGENTS.md                 instructions for coding agents
 frontend/                 React app
   src/
@@ -242,7 +249,9 @@ frontend/                 React app
     ui/                   shared pieces: app shell, table, dialog, pills, timeline, activity form, form field
     pages/                one file per section: list, detail view and record form; and the not-found page
     test/                 shared test setup and render helper
-  vite.config.ts          dev server; forwards /api to the backend
+  vite.config.ts          dev server; forwards /api to the backend; the Vitest coverage thresholds
+  eslint.config.js        the lint rules, including complexity 15 per function
+  .prettierrc.json        the formatting settings
 backend/
   app/
     main.py               FastAPI app, startup, the health check, mounts the CRM routes
@@ -267,6 +276,7 @@ docs/
   spec.md                 this file: the product as it is today
   TECH_STACK.md           the stack
   STATUS.md               how to run the app, and what's done so far
+  STANDARDS.md            how code is written in this repo
   REVIEW.md               the review policy
   changes/<branch name>/  each change's intent.md and plan.md, such as changes/mvp/ for the first build
   mockups/                the four design mockups (decision 19)
@@ -549,11 +559,16 @@ Reset (R19) replaces all of this. A larger profile, with 500 deals and 1,000 con
 | `npm install` | First-time setup. Installs the frontend packages. Run once. |
 | `npm run dev` | Starts the backend on 127.0.0.1:8000 and the frontend on localhost:5173. Stop with Ctrl+C. |
 | `npm test` | Runs Vitest, pytest and Playwright. Fails if any test fails. |
-| `npm run test:web`, `npm run test:api`, `npm run test:e2e` | Runs one part: Vitest, pytest or Playwright. |
-| `npm run typecheck` | The frontend type check. |
+| `npm run test:web`, `npm run test:api`, `npm run test:e2e` | Runs one part: Vitest, pytest or Playwright. `test:web` and `test:api` fail if unit test coverage falls below 80%: statements, branches, functions and lines on the frontend (shared test helpers excluded), lines and branches on the backend. |
+| `npm run check` | The full quality gate. Runs `check:quick`, then the end-to-end tests. Fails if any part fails. |
+| `npm run check:quick` | Every check except the end-to-end tests: `lint`, `typecheck`, `check:secrets`, `test:web` and `test:api`. |
+| `npm run lint` | Prettier and ESLint on the frontend, `ruff format --check` and `ruff check` on the backend. ESLint's `complexity` rule and ruff's C901 rule allow at most 15 per function. |
+| `npm run typecheck` | `tsc` on the frontend and `ty check --error-on-warning` on the backend. |
+| `npm run check:secrets` | gitleaks across the git history and across the files in the repo folder, allowing the git-ignored `.env` and skipping installed packages, caches and local databases (`.gitleaks.toml`). |
+| `npm run format` | Fixes the formatting: Prettier on the frontend, `ruff format` and ruff's safe fixes on the backend. |
 | `npm run seed` | Asks for confirmation, then replaces all data with the sample data. `-- --yes` skips the question. `-- --yes --profile large` loads the large profile (4.11). |
 
-Prerequisites: Node.js 24 or later (26 is the current LTS), uv, and Google Chrome for the end-to-end tests. uv installs Python 3.12 if it is missing; `.python-version` names the version. The first `npm run dev` installs the Python packages through `uv run`.
+Prerequisites: Node.js 24 or later (26 is the current LTS), uv, Google Chrome for the end-to-end tests, and gitleaks for `npm run check`. uv installs Python 3.12 if it is missing; `.python-version` names the version. The first `npm run dev` installs the Python packages through `uv run`.
 
 ### 4.13 Testing
 
@@ -610,6 +625,7 @@ The choices behind the design, with the reason for each. A change that reverses 
 18. **Darker text variants.** The colour table in 4.8 adds darker variants of Cerulean and Raspberry, and ink variants of Sea Green, Marigold and Coral, so small text passes contrast checks.
 19. **Dashboard and pipeline design.** Mockup option D (`docs/mockups/option-d.html`) was chosen from the four mockups in `docs/mockups/`. Its layout is used in 4.7 and 4.8. Options A to C stay in the repo for reference.
 20. **Package layout.** The backend has one package for the CRM, `backend/app/crm/`, so a later area such as ERP can sit beside it. The backend has two layers: thin routes, and domain modules that hold the reads and writes. There is no repository layer, no generic CRUD base and no dependency container. The frontend keeps shared pieces in `ui/` and each section's page, forms and detail views in `pages/`. A shared helper is extracted only when a third case needs it, as `ui/Field.tsx` is for the four forms.
+21. **Quality checks, and one lint exception.** `npm run check` (4.12) must pass before work is done, and no rule is weakened without the owner's approval. The frontend uses TypeScript 6.0 until typescript-eslint supports TypeScript 7. The one approved exception is in `ui/Table.tsx`: the table's single delegated click handler for the links in its cells (R22) turns off jsx-a11y's `click-events-have-key-events` and `no-noninteractive-element-interactions` on that line only. The table is not interactive itself; the links are, and they work from the keyboard.
 
 ## 6. Acceptance criteria
 

@@ -41,12 +41,17 @@ def test_precedence_table(client, new_stage, sent, probability, close_date):
 def test_won_or_lost_sets_today(client):
     for stage in ("won", "lost"):
         deal = make_deal(client, close_date=START_DATE)
-        assert client.patch(f"/api/deals/{deal['id']}", json={"stage": stage}).json()["close_date"] == TODAY
+        assert (
+            client.patch(f"/api/deals/{deal['id']}", json={"stage": stage}).json()["close_date"]
+            == TODAY
+        )
 
 
 def test_the_same_save_with_a_date_keeps_that_date(client):
     deal = make_deal(client, close_date=START_DATE)
-    body = client.patch(f"/api/deals/{deal['id']}", json={"stage": "won", "close_date": "2026-11-02"}).json()
+    body = client.patch(
+        f"/api/deals/{deal['id']}", json={"stage": "won", "close_date": "2026-11-02"}
+    ).json()
     assert body["close_date"] == "2026-11-02"
 
 
@@ -60,11 +65,21 @@ def test_a_move_to_an_open_stage_keeps_the_close_date(client):
 def test_a_hand_set_probability_stays_until_the_stage_changes(client):
     deal = make_deal(client, stage="proposal")
     client.patch(f"/api/deals/{deal['id']}", json={"probability": 65})
-    assert client.patch(f"/api/deals/{deal['id']}", json={"name": "Same stage"}).json()["probability"] == 65
-    assert client.patch(f"/api/deals/{deal['id']}", json={"stage": "negotiation"}).json()["probability"] == 75
+    assert (
+        client.patch(f"/api/deals/{deal['id']}", json={"name": "Same stage"}).json()["probability"]
+        == 65
+    )
+    assert (
+        client.patch(f"/api/deals/{deal['id']}", json={"stage": "negotiation"}).json()[
+            "probability"
+        ]
+        == 75
+    )
 
 
-@pytest.mark.parametrize(("stage", "close_date"), [("won", TODAY), ("lost", TODAY), ("new", "2026-12-23")])
+@pytest.mark.parametrize(
+    ("stage", "close_date"), [("won", TODAY), ("lost", TODAY), ("new", "2026-12-23")]
+)
 def test_a_deal_added_without_a_close_date(client, stage, close_date):
     # Added at Won or Lost, a deal closes today, as a move there does (R14). Otherwise in 30 days.
     assert make_deal(client, stage=stage)["close_date"] == close_date

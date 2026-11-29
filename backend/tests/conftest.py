@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 
 # A fixed "today" for every API test (4.10). A Monday in late November.
 FIXED_TODAY = date(2026, 11, 23)
@@ -34,6 +36,14 @@ def make_client(today: date, *, load_sample_data: bool = False) -> TestClient:
     return TestClient(app, base_url="http://localhost")
 
 
+def engine_of(client: TestClient) -> Engine:
+    """The engine the app under test made at startup."""
+    # TestClient types its app as any ASGI app. These clients always wrap the FastAPI app.
+    app = client.app
+    assert isinstance(app, FastAPI)
+    return app.state.engine
+
+
 @pytest.fixture
 def client(db_path, today):
     """A client on an empty database: no sample data, today fixed."""
@@ -43,4 +53,4 @@ def client(db_path, today):
 
 @pytest.fixture
 def engine(client):
-    return client.app.state.engine
+    return engine_of(client)

@@ -12,7 +12,14 @@ TODAY = date(2026, 11, 23)
 
 @pytest.mark.parametrize(
     ("stage", "expected"),
-    [("new", 10), ("qualified", 25), ("proposal", 50), ("negotiation", 75), ("won", 100), ("lost", 0)],
+    [
+        ("new", 10),
+        ("qualified", 25),
+        ("proposal", 50),
+        ("negotiation", 75),
+        ("won", 100),
+        ("lost", 0),
+    ],
 )
 def test_usual_probability_gives_the_r13_values(stage, expected):
     assert rules.usual_probability(stage) == expected
@@ -106,8 +113,18 @@ def test_last_twelve_months_ends_with_the_current_month():
 def test_last_twelve_months_across_the_year_boundary():
     months = rules.last_twelve_months(date(2026, 3, 31))
     assert months == [
-        (2025, 4), (2025, 5), (2025, 6), (2025, 7), (2025, 8), (2025, 9),
-        (2025, 10), (2025, 11), (2025, 12), (2026, 1), (2026, 2), (2026, 3),
+        (2025, 4),
+        (2025, 5),
+        (2025, 6),
+        (2025, 7),
+        (2025, 8),
+        (2025, 9),
+        (2025, 10),
+        (2025, 11),
+        (2025, 12),
+        (2026, 1),
+        (2026, 2),
+        (2026, 3),
     ]
 
 
@@ -129,10 +146,18 @@ def test_funnel_counts_are_cumulative_and_leave_out_lost():
 
 def test_funnel_counts_with_missing_stages():
     assert rules.funnel_counts({"lost": 4}) == [
-        ("new", 0), ("qualified", 0), ("proposal", 0), ("negotiation", 0), ("won", 0),
+        ("new", 0),
+        ("qualified", 0),
+        ("proposal", 0),
+        ("negotiation", 0),
+        ("won", 0),
     ]
     assert rules.funnel_counts({"proposal": 2}) == [
-        ("new", 2), ("qualified", 2), ("proposal", 2), ("negotiation", 0), ("won", 0),
+        ("new", 2),
+        ("qualified", 2),
+        ("proposal", 2),
+        ("negotiation", 0),
+        ("won", 0),
     ]
 
 

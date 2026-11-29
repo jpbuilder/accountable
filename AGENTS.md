@@ -17,11 +17,15 @@ Update `docs/STATUS.md` when you finish a piece of work
 
 ## Tests
 
-Before you call a piece of work done, run `npm test` from the repo root. It runs Vitest, pytest and then Playwright in the installed Chrome, and fails if any test fails. Fix every failure until it passes, and report the result.
+Before you call a piece of work done, run `npm run check` from the repo root. It runs every check and fails if any of them fails: Prettier and ESLint, ruff, `tsc` and ty, gitleaks, then `npm test` (Vitest and pytest, each with at least 80% unit test coverage, then Playwright in the installed Chrome). Fix every failure until it passes, without weakening any rule, and report the result. If a rule doesn't suit this project, ask the owner first.
 
 To run one part while you work:
 
+- `npm run check:quick`: every check except the end-to-end tests
+- `npm run format`: fixes the formatting
+- `npm run lint`: Prettier, ESLint and ruff
+- `npm run check:secrets`: gitleaks
 - `npm run test:web`: frontend unit tests (Vitest)
 - `npm run test:api`: backend tests (pytest)
 - `npm run test:e2e`: end-to-end tests (Playwright). They start their own servers and use their own database, so `npm run dev` can stay running.
-- `npm run typecheck`: the frontend type check
+- `npm run typecheck`: `tsc` and ty

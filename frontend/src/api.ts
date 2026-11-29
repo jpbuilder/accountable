@@ -203,18 +203,23 @@ export interface ListParams {
 }
 
 export const api = {
-  organizations: (params: ListParams = {}) => request<Organization[]>('GET', `/organizations${query({ ...params })}`),
+  organizations: (params: ListParams = {}) =>
+    request<Organization[]>('GET', `/organizations${query({ ...params })}`),
   organization: (id: number) => request<OrganizationDetail>('GET', `/organizations/${id}`),
-  createOrganization: (body: Partial<Organization>) => request<OrganizationDetail>('POST', '/organizations', body),
+  createOrganization: (body: Partial<Organization>) =>
+    request<OrganizationDetail>('POST', '/organizations', body),
   updateOrganization: (id: number, body: Partial<Organization>) =>
     request<OrganizationDetail>('PATCH', `/organizations/${id}`, body),
   deleteOrganization: (id: number) => request<void>('DELETE', `/organizations/${id}`),
-  organizationImpact: (id: number) => request<OrganizationImpact>('GET', `/organizations/${id}/delete-impact`),
+  organizationImpact: (id: number) =>
+    request<OrganizationImpact>('GET', `/organizations/${id}/delete-impact`),
 
-  contacts: (params: ListParams = {}) => request<Contact[]>('GET', `/contacts${query({ ...params })}`),
+  contacts: (params: ListParams = {}) =>
+    request<Contact[]>('GET', `/contacts${query({ ...params })}`),
   contact: (id: number) => request<ContactDetail>('GET', `/contacts/${id}`),
   createContact: (body: Partial<Contact>) => request<ContactDetail>('POST', '/contacts', body),
-  updateContact: (id: number, body: Partial<Contact>) => request<ContactDetail>('PATCH', `/contacts/${id}`, body),
+  updateContact: (id: number, body: Partial<Contact>) =>
+    request<ContactDetail>('PATCH', `/contacts/${id}`, body),
   deleteContact: (id: number) => request<void>('DELETE', `/contacts/${id}`),
   contactImpact: (id: number) => request<ContactImpact>('GET', `/contacts/${id}/delete-impact`),
   contactTimeline: (id: number) => request<TimelineEntry[]>('GET', `/contacts/${id}/timeline`),
@@ -222,17 +227,20 @@ export const api = {
   deals: (params: ListParams = {}) => request<Deal[]>('GET', `/deals${query({ ...params })}`),
   deal: (id: number) => request<DealDetail>('GET', `/deals/${id}`),
   createDeal: (body: Partial<Deal>) => request<DealDetail>('POST', '/deals', body),
-  updateDeal: (id: number, body: Partial<Deal>) => request<DealDetail>('PATCH', `/deals/${id}`, body),
+  updateDeal: (id: number, body: Partial<Deal>) =>
+    request<DealDetail>('PATCH', `/deals/${id}`, body),
   deleteDeal: (id: number) => request<void>('DELETE', `/deals/${id}`),
   dealImpact: (id: number) => request<DealImpact>('GET', `/deals/${id}/delete-impact`),
   dealTimeline: (id: number) => request<TimelineEntry[]>('GET', `/deals/${id}/timeline`),
 
   createActivity: (body: Partial<Activity>) => request<Activity>('POST', '/activities', body),
-  updateActivity: (id: number, body: Partial<Activity>) => request<Activity>('PATCH', `/activities/${id}`, body),
+  updateActivity: (id: number, body: Partial<Activity>) =>
+    request<Activity>('PATCH', `/activities/${id}`, body),
   deleteActivity: (id: number) => request<void>('DELETE', `/activities/${id}`),
 
   pipeline: () => request<Board>('GET', '/pipeline'),
-  move: (body: { deal_id: number; stage: Stage; position: number }) => request<Board>('POST', '/pipeline/move', body),
+  move: (body: { deal_id: number; stage: Stage; position: number }) =>
+    request<Board>('POST', '/pipeline/move', body),
 
   dashboard: () => request<DashboardData>('GET', '/dashboard'),
 };
@@ -267,10 +275,16 @@ export function refreshAll(client: QueryClient): Promise<void> {
  * would only get a 404, which the browser logs as a console error. Those queries are marked stale
  * without fetching, so a later visit asks the server again and shows "not found".
  */
-export async function refreshAfterDelete(client: QueryClient, gone: readonly QueryKey[]): Promise<void> {
+export async function refreshAfterDelete(
+  client: QueryClient,
+  gone: readonly QueryKey[],
+): Promise<void> {
   const hashes = new Set(gone.map((key) => hashKey(key)));
   await Promise.all([
-    client.invalidateQueries({ predicate: (query) => hashes.has(query.queryHash), refetchType: 'none' }),
+    client.invalidateQueries({
+      predicate: (query) => hashes.has(query.queryHash),
+      refetchType: 'none',
+    }),
     client.invalidateQueries({ predicate: (query) => !hashes.has(query.queryHash) }),
   ]);
 }

@@ -65,7 +65,9 @@ OrganizationSort = Literal["name", "industry", "website", "contacts", "deals"]
 
 
 @router.get("/organizations", response_model=list[OrganizationRow])
-def list_organizations(engine: EngineDep, q: str = "", sort: OrganizationSort = "name", order: Order = "asc"):
+def list_organizations(
+    engine: EngineDep, q: str = "", sort: OrganizationSort = "name", order: Order = "asc"
+):
     return records.list_organizations(engine, q=q, sort=sort, order=order)
 
 
@@ -81,7 +83,9 @@ def get_organization(organization_id: PathId, engine: EngineDep, today: TodayDep
 
 
 @router.patch("/organizations/{organization_id}", response_model=OrganizationDetail)
-def update_organization(organization_id: PathId, body: OrganizationUpdate, engine: EngineDep, today: TodayDep):
+def update_organization(
+    organization_id: PathId, body: OrganizationUpdate, engine: EngineDep, today: TodayDep
+):
     records.update_organization(engine, organization_id, body)
     return records.get_organization(engine, organization_id, today)
 
@@ -149,7 +153,14 @@ def contact_timeline(contact_id: PathId, engine: EngineDep):
 # Deals
 
 DealSort = Literal[
-    "name", "organization", "contact", "stage", "value", "probability", "expected_revenue", "close_date"
+    "name",
+    "organization",
+    "contact",
+    "stage",
+    "value",
+    "probability",
+    "expected_revenue",
+    "close_date",
 ]
 
 
@@ -277,10 +288,15 @@ def register_error_handlers(app: FastAPI) -> None:
                 message = "Enter a real date and time."
             elif item.get("type", "").startswith("date"):
                 message = "Enter a real date, such as 2026-11-23."
-            elif field.endswith("_id") and item.get("type") in ("greater_than_equal", "less_than_equal"):
+            elif field.endswith("_id") and item.get("type") in (
+                "greater_than_equal",
+                "less_than_equal",
+            ):
                 message = "This record does not exist."
             elif item.get("type", "").startswith("int") or item.get("type") == "bool_type":
-                message = "Enter a whole number." if item.get("type", "").startswith("int") else message
+                message = (
+                    "Enter a whole number." if item.get("type", "").startswith("int") else message
+                )
             problems.append({"field": field, "message": message})
         return JSONResponse(
             status_code=422, content={"detail": "Some values are not valid.", "errors": problems}

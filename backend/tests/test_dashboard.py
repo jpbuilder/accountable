@@ -19,12 +19,33 @@ def test_an_empty_database_gives_zeros(client):
     assert dash["open_pipeline"] == {"value_cents": 0, "count": 0}
     assert dash["expected_revenue"] == {"value_cents": 0, "count": 0}
     assert [m["month"] for m in dash["months"]] == [
-        "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05",
-        "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11",
+        "2025-12",
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08",
+        "2026-09",
+        "2026-10",
+        "2026-11",
     ]
     assert all(m["revenue_cents"] == 0 and m["deals_won"] == 0 for m in dash["months"])
-    assert [s["stage"] for s in dash["open_by_stage"]] == ["new", "qualified", "proposal", "negotiation"]
-    assert [step["stage"] for step in dash["funnel"]] == ["new", "qualified", "proposal", "negotiation", "won"]
+    assert [s["stage"] for s in dash["open_by_stage"]] == [
+        "new",
+        "qualified",
+        "proposal",
+        "negotiation",
+    ]
+    assert [step["stage"] for step in dash["funnel"]] == [
+        "new",
+        "qualified",
+        "proposal",
+        "negotiation",
+        "won",
+    ]
     assert dash["follow_ups"] == [] and dash["recent"] == []
 
 
@@ -33,8 +54,12 @@ def _sample(client):
     make_deal(client, name="W1", stage="won", value_cents=10_000_00, close_date="2026-11-02")
     make_deal(client, name="W2", stage="won", value_cents=5_000_00, close_date="2026-11-20")
     make_deal(client, name="W3", stage="won", value_cents=2_500_00, close_date="2026-03-15")
-    make_deal(client, name="W4", stage="won", value_cents=1_000_00, close_date="2025-12-01")  # first day in the window
-    make_deal(client, name="Old", stage="won", value_cents=9_999_00, close_date="2025-11-30")  # just outside
+    make_deal(
+        client, name="W4", stage="won", value_cents=1_000_00, close_date="2025-12-01"
+    )  # first day in the window
+    make_deal(
+        client, name="Old", stage="won", value_cents=9_999_00, close_date="2025-11-30"
+    )  # just outside
     make_deal(client, name="N", stage="new", value_cents=1_000_00)
     make_deal(client, name="Q", stage="qualified", value_cents=4_000_00)
     make_deal(client, name="P1", stage="proposal", value_cents=2_000_00)
@@ -81,12 +106,16 @@ def test_follow_up_buckets(client, today):
     org = make_org(client, name="Kestrel Dental")
     contact = make_contact(client, name="Owen", organization_id=org["id"])
     deal = make_deal(client, name="Pilot", organization_id=org["id"])
-    days = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
-    make_activity(client, contact_id=contact["id"], description="Overdue 4", follow_up_date=days(-4))
+    days = lambda n: (today + timedelta(days=n)).isoformat()
+    make_activity(
+        client, contact_id=contact["id"], description="Overdue 4", follow_up_date=days(-4)
+    )
     make_activity(client, deal_id=deal["id"], description="Due today", follow_up_date=days(0))
     make_activity(client, contact_id=contact["id"], description="Due in 7", follow_up_date=days(7))
     make_activity(client, contact_id=contact["id"], description="Due in 8", follow_up_date=days(8))
-    make_activity(client, contact_id=contact["id"], description="Done", follow_up_date=days(1), is_done=True)
+    make_activity(
+        client, contact_id=contact["id"], description="Done", follow_up_date=days(1), is_done=True
+    )
     make_activity(client, contact_id=contact["id"], description="No follow-up")
 
     follow_ups = _dash(client)["follow_ups"]
@@ -105,12 +134,19 @@ def test_the_10_newest_entries(client):
     contact = make_contact(client)
     deal = make_deal(client, contact_id=contact["id"])
     for day in range(1, 13):
-        make_activity(client, contact_id=contact["id"], description=f"Day {day}", occurred_at=f"2026-11-{day:02d}T09:00:00Z")
+        make_activity(
+            client,
+            contact_id=contact["id"],
+            description=f"Day {day}",
+            occurred_at=f"2026-11-{day:02d}T09:00:00Z",
+        )
     client.patch(f"/api/deals/{deal['id']}", json={"stage": "qualified"})  # stamped now, so newest
     recent = _dash(client)["recent"]
     assert len(recent) == 10
     assert recent[0]["kind"] == "stage_change" and recent[0]["record_name"] == "Depot software"
-    assert [e["activity"]["description"] for e in recent[1:]] == [f"Day {d}" for d in range(12, 3, -1)]
+    assert [e["activity"]["description"] for e in recent[1:]] == [
+        f"Day {d}" for d in range(12, 3, -1)
+    ]
 
 
 def test_figures_change_after_a_deal_is_won(client):
@@ -129,7 +165,9 @@ def test_figures_change_after_a_deal_is_won(client):
 def test_figures_change_after_a_follow_up_is_added_and_done(client, today):
     contact = make_contact(client)
     assert _dash(client)["follow_ups"] == []
-    activity = make_activity(client, contact_id=contact["id"], follow_up_date=(today + timedelta(days=2)).isoformat())
+    activity = make_activity(
+        client, contact_id=contact["id"], follow_up_date=(today + timedelta(days=2)).isoformat()
+    )
     assert [f["activity_id"] for f in _dash(client)["follow_ups"]] == [activity["id"]]
     client.patch(f"/api/activities/{activity['id']}", json={"is_done": True})
     assert _dash(client)["follow_ups"] == []

@@ -14,6 +14,9 @@ dependencies = [
 dev = [
     "httpx2",
     "pytest",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "ty>=0.0.113",
 ]
 
 [tool.uv]
@@ -23,3 +26,19 @@ package = false
 pythonpath = ["backend"]
 testpaths = ["backend/tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["backend"]
+
+[tool.ruff.lint]
+# Ruff's default rules, plus a cap on cyclomatic complexity (docs/STANDARDS.md).
+extend-select = ["C90"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ty.environment]
+python-version = "3.12"
+root = ["backend"]

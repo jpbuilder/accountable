@@ -30,30 +30,40 @@ def test_name_length_limit(client):
 
 
 def test_a_trimmed_name_counts_its_length_after_trimming(client):
-    assert client.post("/api/organizations", json={"name": "  " + "a" * 200 + "  "}).status_code == 201
+    assert (
+        client.post("/api/organizations", json={"name": "  " + "a" * 200 + "  "}).status_code == 201
+    )
 
 
 @pytest.mark.parametrize(("field", "limit"), [("website", 200), ("industry", 200), ("notes", 5000)])
 def test_organization_field_limits(client, field, limit):
     ok = client.post("/api/organizations", json={"name": "Org", field: "x" * limit})
     assert ok.status_code == 201
-    errors = errors_by_field(client.post("/api/organizations", json={"name": "Org", field: "x" * (limit + 1)}))
+    errors = errors_by_field(
+        client.post("/api/organizations", json={"name": "Org", field: "x" * (limit + 1)})
+    )
     assert field in errors
 
 
 @pytest.mark.parametrize(("field", "limit"), [("job_title", 200), ("phone", 40)])
 def test_contact_field_limits(client, field, limit):
     assert client.post("/api/contacts", json={"name": "P", field: "1" * limit}).status_code == 201
-    errors = errors_by_field(client.post("/api/contacts", json={"name": "P", field: "1" * (limit + 1)}))
+    errors = errors_by_field(
+        client.post("/api/contacts", json={"name": "P", field: "1" * (limit + 1)})
+    )
     assert field in errors
 
 
-@pytest.mark.parametrize("email", ["priya@northgate.example", "a@b", "first.last+crm@mail.example.org"])
+@pytest.mark.parametrize(
+    "email", ["priya@northgate.example", "a@b", "first.last+crm@mail.example.org"]
+)
 def test_good_email_shapes(client, email):
     assert make_contact(client, email=email)["email"] == email
 
 
-@pytest.mark.parametrize("email", ["priya", "@northgate.example", "priya@", "a@b@c", "pri ya@x.example"])
+@pytest.mark.parametrize(
+    "email", ["priya", "@northgate.example", "priya@", "a@b@c", "pri ya@x.example"]
+)
 def test_bad_email_shapes(client, email):
     errors = errors_by_field(client.post("/api/contacts", json={"name": "P", "email": email}))
     assert errors["email"].startswith("Enter an email address")
@@ -99,7 +109,8 @@ def test_probability_accepts_0_to_100(client, probability):
 def test_probability_refuses_others(client, probability):
     errors = errors_by_field(
         client.post(
-            "/api/deals", json={"name": "D", "stage": "new", "value_cents": 1, "probability": probability}
+            "/api/deals",
+            json={"name": "D", "stage": "new", "value_cents": 1, "probability": probability},
         )
     )
     assert "probability" in errors
@@ -109,7 +120,8 @@ def test_probability_refuses_others(client, probability):
 def test_close_date_must_be_a_real_date(client, close_date):
     errors = errors_by_field(
         client.post(
-            "/api/deals", json={"name": "D", "stage": "new", "value_cents": 1, "close_date": close_date}
+            "/api/deals",
+            json={"name": "D", "stage": "new", "value_cents": 1, "close_date": close_date},
         )
     )
     assert "close_date" in errors
@@ -124,7 +136,12 @@ def test_follow_up_date_must_be_a_real_date(client):
     errors = errors_by_field(
         client.post(
             "/api/activities",
-            json={"type": "note", "contact_id": contact["id"], "description": "x", "follow_up_date": "2026-04-31"},
+            json={
+                "type": "note",
+                "contact_id": contact["id"],
+                "description": "x",
+                "follow_up_date": "2026-04-31",
+            },
         )
     )
     assert "follow_up_date" in errors
@@ -136,7 +153,12 @@ def test_activity_time_cannot_be_later_than_now(client):
     errors = errors_by_field(
         client.post(
             "/api/activities",
-            json={"type": "note", "contact_id": contact["id"], "description": "x", "occurred_at": later},
+            json={
+                "type": "note",
+                "contact_id": contact["id"],
+                "description": "x",
+                "occurred_at": later,
+            },
         )
     )
     assert errors == {"occurred_at": "The date and time cannot be later than now."}
@@ -147,7 +169,12 @@ def test_activity_time_in_the_past_is_fine(client):
     earlier = (datetime.now(UTC) - timedelta(days=3)).replace(microsecond=0)
     response = client.post(
         "/api/activities",
-        json={"type": "note", "contact_id": contact["id"], "description": "x", "occurred_at": earlier.isoformat()},
+        json={
+            "type": "note",
+            "contact_id": contact["id"],
+            "description": "x",
+            "occurred_at": earlier.isoformat(),
+        },
     )
     assert response.status_code == 201
     assert response.json()["occurred_at"] == earlier.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -162,22 +189,31 @@ def test_activity_description_is_required_and_limited(client):
     assert "description" in errors_by_field(
         client.post("/api/activities", json={**base, "description": "x" * 2001})
     )
-    assert client.post("/api/activities", json={**base, "description": "x" * 2000}).status_code == 201
+    assert (
+        client.post("/api/activities", json={**base, "description": "x" * 2000}).status_code == 201
+    )
 
 
 def test_stage_status_and_type_take_listed_values_only(client):
     assert "stage" in errors_by_field(
         client.post("/api/deals", json={"name": "D", "stage": "maybe", "value_cents": 1})
     )
-    assert "status" in errors_by_field(client.post("/api/contacts", json={"name": "P", "status": "vip"}))
+    assert "status" in errors_by_field(
+        client.post("/api/contacts", json={"name": "P", "status": "vip"})
+    )
     contact = make_contact(client)
     assert "type" in errors_by_field(
-        client.post("/api/activities", json={"type": "meeting", "contact_id": contact["id"], "description": "x"})
+        client.post(
+            "/api/activities",
+            json={"type": "meeting", "contact_id": contact["id"], "description": "x"},
+        )
     )
 
 
 def test_unknown_fields_are_refused(client):
-    assert "colour" in errors_by_field(client.post("/api/organizations", json={"name": "O", "colour": "red"}))
+    assert "colour" in errors_by_field(
+        client.post("/api/organizations", json={"name": "O", "colour": "red"})
+    )
 
 
 def test_a_422_lists_every_problem_with_its_field(client):
@@ -198,14 +234,20 @@ TOO_BIG = 10**20  # larger than any integer SQLite can store
 def test_an_id_in_the_address_too_large_to_exist_is_refused(client, path):
     response = client.get(f"{path}/{TOO_BIG}")
     assert response.status_code == 422
-    assert errors_by_field(response) == {path.split("/")[-1][:-1] + "_id": "This record does not exist."}
+    assert errors_by_field(response) == {
+        path.split("/")[-1][:-1] + "_id": "This record does not exist."
+    }
 
 
 @pytest.mark.parametrize(
     ("path", "body", "field"),
     [
         ("/api/contacts", {"name": "Priya Shah", "organization_id": TOO_BIG}, "organization_id"),
-        ("/api/deals", {"name": "Depot", "stage": "new", "value_cents": 0, "contact_id": TOO_BIG}, "contact_id"),
+        (
+            "/api/deals",
+            {"name": "Depot", "stage": "new", "value_cents": 0, "contact_id": TOO_BIG},
+            "contact_id",
+        ),
         ("/api/activities", {"type": "note", "description": "Note", "deal_id": TOO_BIG}, "deal_id"),
     ],
 )
@@ -213,11 +255,18 @@ def test_a_linked_id_too_large_to_exist_is_refused(client, path, body, field):
     assert errors_by_field(client.post(path, json=body)) == {field: "This record does not exist."}
 
 
-@pytest.mark.parametrize("occurred_at", ["0001-01-01T00:00:00+01:00", "not a date", "2026-13-40T10:00:00Z"])
+@pytest.mark.parametrize(
+    "occurred_at", ["0001-01-01T00:00:00+01:00", "not a date", "2026-13-40T10:00:00Z"]
+)
 def test_an_impossible_activity_date_and_time_is_refused(client, occurred_at):
     contact = make_contact(client)
     response = client.post(
         "/api/activities",
-        json={"type": "note", "description": "Note", "contact_id": contact["id"], "occurred_at": occurred_at},
+        json={
+            "type": "note",
+            "description": "Note",
+            "contact_id": contact["id"],
+            "occurred_at": occurred_at,
+        },
     )
     assert errors_by_field(response) == {"occurred_at": "Enter a real date and time."}

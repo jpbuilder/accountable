@@ -29,7 +29,9 @@ export interface FetchCall {
  * Replace fetch with a stub. `routes` maps "METHOD /path" (no query string) to a response body, or
  * to a function of the request body. Every call is recorded.
  */
-export function stubFetch(routes: Record<string, unknown | ((body: unknown) => { status: number; body: unknown })>) {
+export function stubFetch(
+  routes: Record<string, unknown | ((body: unknown) => { status: number; body: unknown })>,
+) {
   const calls: FetchCall[] = [];
   const fetchStub = vi.fn(async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
@@ -92,7 +94,9 @@ export async function deleteFromDetailPage({
     { route: path },
   );
   await user.click(await screen.findByRole('button', { name: 'Delete' }));
-  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  await user.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
   await screen.findByText('The list');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   // Give any refetch the refresh started time to reach fetch.

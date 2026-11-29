@@ -7,7 +7,11 @@ from tests.helpers import make_deal
 
 
 def _entries(client, deal_id):
-    return [e for e in client.get(f"/api/deals/{deal_id}/timeline").json() if e["kind"] == "stage_change"]
+    return [
+        e
+        for e in client.get(f"/api/deals/{deal_id}/timeline").json()
+        if e["kind"] == "stage_change"
+    ]
 
 
 def test_every_stage_change_through_patch_adds_an_entry(client):
@@ -16,7 +20,12 @@ def test_every_stage_change_through_patch_adds_an_entry(client):
         assert client.patch(f"/api/deals/{deal['id']}", json={"stage": stage}).status_code == 200
     pairs = [(e["from_stage"], e["to_stage"]) for e in _entries(client, deal["id"])]
     assert sorted(pairs) == sorted(
-        [("new", "qualified"), ("qualified", "proposal"), ("proposal", "negotiation"), ("negotiation", "won")]
+        [
+            ("new", "qualified"),
+            ("qualified", "proposal"),
+            ("proposal", "negotiation"),
+            ("negotiation", "won"),
+        ]
     )
     assert all(e["at"].endswith("Z") for e in _entries(client, deal["id"]))
 
@@ -38,7 +47,10 @@ def test_entries_cannot_be_edited(client):
     client.patch(f"/api/deals/{deal['id']}", json={"stage": "qualified"})
     entry_id = _entries(client, deal["id"])[0]["id"]
     # There is no endpoint for stage change entries, and activity edits do not reach them.
-    assert client.patch(f"/api/stage-changes/{entry_id}", json={"to_stage": "won"}).status_code in (404, 405)
+    assert client.patch(f"/api/stage-changes/{entry_id}", json={"to_stage": "won"}).status_code in (
+        404,
+        405,
+    )
     assert client.delete(f"/api/stage-changes/{entry_id}").status_code in (404, 405)
     assert _entries(client, deal["id"])[0]["to_stage"] == "qualified"
 
@@ -66,7 +78,9 @@ def test_a_stage_change_on_patch_puts_the_card_at_the_bottom_and_renumbers(clien
 
 def test_a_failed_save_records_no_stage_change(client, engine):
     deal = make_deal(client)
-    response = client.patch(f"/api/deals/{deal['id']}", json={"stage": "qualified", "contact_id": 999})
+    response = client.patch(
+        f"/api/deals/{deal['id']}", json={"stage": "qualified", "contact_id": 999}
+    )
     assert response.status_code == 422
     with engine.connect() as conn:
         assert conn.execute(select(func.count()).select_from(stage_changes)).scalar_one() == 0

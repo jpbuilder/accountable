@@ -3,28 +3,89 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, keys, refreshAfterDelete, refreshAll, type Contact, type ContactImpact } from '../api';
-import { STATUSES, STATUS_LABELS, formatDate, money, plural, type Status as ContactStatus } from '../format';
+import {
+  ApiError,
+  api,
+  keys,
+  refreshAfterDelete,
+  refreshAll,
+  type Contact,
+  type ContactImpact,
+} from '../api';
+import {
+  STATUSES,
+  STATUS_LABELS,
+  formatDate,
+  money,
+  plural,
+  type Status as ContactStatus,
+} from '../format';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import { changedFields, checkEmail, checkLength, checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
+import {
+  changedFields,
+  checkEmail,
+  checkLength,
+  checkName,
+  Field,
+  focusFirstError,
+  onlyErrors,
+  placeErrors,
+} from '../ui/Field';
 import { LatePill, StagePill, StatusPill } from '../ui/Pill';
-import { DataTable, TableLink, FilterTabs, SearchBox, useListState, type Column } from '../ui/Table';
+import {
+  DataTable,
+  TableLink,
+  FilterTabs,
+  SearchBox,
+  useListState,
+  type Column,
+} from '../ui/Table';
 import { TimelinePanel } from '../ui/Timeline';
 
 const COLUMNS: Column<Contact>[] = [
-  { id: 'name', header: 'Name', sortKey: 'name', cell: (row) => <TableLink to={`/contacts/${row.id}`}>{row.name}</TableLink> },
+  {
+    id: 'name',
+    header: 'Name',
+    sortKey: 'name',
+    cell: (row) => <TableLink to={`/contacts/${row.id}`}>{row.name}</TableLink>,
+  },
   {
     id: 'organization',
     header: 'Organization',
     sortKey: 'organization',
     cell: (row) =>
-      row.organization_id ? <TableLink to={`/organizations/${row.organization_id}`}>{row.organization_name}</TableLink> : <span className="muted">None</span>,
+      row.organization_id ? (
+        <TableLink to={`/organizations/${row.organization_id}`}>{row.organization_name}</TableLink>
+      ) : (
+        <span className="muted">None</span>
+      ),
   },
-  { id: 'job_title', header: 'Job title', sortKey: 'job_title', cell: (row) => row.job_title || <span className="muted">None</span> },
-  { id: 'email', header: 'Email', sortKey: 'email', cell: (row) => row.email || <span className="muted">None</span> },
-  { id: 'phone', header: 'Phone', sortKey: 'phone', cell: (row) => (row.phone ? <span className="num">{row.phone}</span> : <span className="muted">None</span>) },
-  { id: 'status', header: 'Status', sortKey: 'status', cell: (row) => <StatusPill status={row.status} /> },
+  {
+    id: 'job_title',
+    header: 'Job title',
+    sortKey: 'job_title',
+    cell: (row) => row.job_title || <span className="muted">None</span>,
+  },
+  {
+    id: 'email',
+    header: 'Email',
+    sortKey: 'email',
+    cell: (row) => row.email || <span className="muted">None</span>,
+  },
+  {
+    id: 'phone',
+    header: 'Phone',
+    sortKey: 'phone',
+    cell: (row) =>
+      row.phone ? <span className="num">{row.phone}</span> : <span className="muted">None</span>,
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    sortKey: 'status',
+    cell: (row) => <StatusPill status={row.status} />,
+  },
 ];
 
 const FILTERS = [
@@ -35,9 +96,13 @@ const FILTERS = [
 /** "Its 2 activities will be deleted. Its 3 deals stay and will no longer have a main contact." (R8) */
 export function contactImpactText(impact: ContactImpact): string {
   const activities =
-    impact.activities === 0 ? 'It has no activities.' : `Its ${plural(impact.activities, 'activity', 'activities')} will be deleted.`;
+    impact.activities === 0
+      ? 'It has no activities.'
+      : `Its ${plural(impact.activities, 'activity', 'activities')} will be deleted.`;
   const deals =
-    impact.deals === 0 ? 'It is not the main contact on any deal.' : `Its ${plural(impact.deals, 'deal')} stay and will no longer have a main contact.`;
+    impact.deals === 0
+      ? 'It is not the main contact on any deal.'
+      : `Its ${plural(impact.deals, 'deal')} ${impact.deals === 1 ? 'stays' : 'stay'} and will no longer have a main contact.`;
   return `${activities} ${deals}`;
 }
 
@@ -45,7 +110,8 @@ function useDeleteContact(onDone?: () => void) {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   async function ask(contact: { id: number; name: string }) {
-    let message = 'Its activities will be deleted. Its deals stay and will no longer have a main contact.';
+    let message =
+      'Its activities will be deleted. Its deals stay and will no longer have a main contact.';
     try {
       message = contactImpactText(await api.contactImpact(contact.id));
     } catch {
@@ -57,7 +123,10 @@ function useDeleteContact(onDone?: () => void) {
       onConfirm: async () => {
         await api.deleteContact(contact.id);
         onDone?.();
-        await refreshAfterDelete(queryClient, [keys.contact(contact.id), keys.contactTimeline(contact.id)]);
+        await refreshAfterDelete(queryClient, [
+          keys.contact(contact.id),
+          keys.contactTimeline(contact.id),
+        ]);
       },
     });
   }
@@ -72,14 +141,21 @@ export function ContactsPage() {
     queryFn: () => api.contacts(params),
     placeholderData: keepPreviousData,
   });
-  const [form, setForm] = useState<{ open: boolean; contact: Contact | null }>({ open: false, contact: null });
+  const [form, setForm] = useState<{ open: boolean; contact: Contact | null }>({
+    open: false,
+    contact: null,
+  });
   const remove = useDeleteContact();
 
   return (
     <Page
       title="Contacts"
       actions={
-        <button type="button" className="btn btn-primary" onClick={() => setForm({ open: true, contact: null })}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setForm({ open: true, contact: null })}
+        >
           Add contact
         </button>
       }
@@ -87,7 +163,12 @@ export function ContactsPage() {
       <div className="tools">
         <div className="tools-left">
           <SearchBox label="Search contacts" value={list.q} onChange={list.setQ} />
-          <FilterTabs label="Filter by status" options={FILTERS} value={list.filter} onChange={list.setFilter} />
+          <FilterTabs
+            label="Filter by status"
+            options={FILTERS}
+            value={list.filter}
+            onChange={list.setFilter}
+          />
         </div>
       </div>
       <Status loading={query.isPending} error={query.error} />
@@ -104,7 +185,11 @@ export function ContactsPage() {
           empty={list.q || list.filter !== 'all' ? 'No contacts match.' : 'No contacts yet.'}
         />
       )}
-      <ContactForm open={form.open} contact={form.contact} onClose={() => setForm({ open: false, contact: null })} />
+      <ContactForm
+        open={form.open}
+        contact={form.contact}
+        onClose={() => setForm({ open: false, contact: null })}
+      />
       {remove.dialog}
     </Page>
   );
@@ -113,7 +198,11 @@ export function ContactsPage() {
 export function ContactDetailPage() {
   const id = parseRecordId(useParams().id);
   const navigate = useNavigate();
-  const query = useQuery({ queryKey: keys.contact(id ?? 0), queryFn: () => api.contact(id!), enabled: id !== null });
+  const query = useQuery({
+    queryKey: keys.contact(id ?? 0),
+    queryFn: () => api.contact(id!),
+    enabled: id !== null,
+  });
   const [editing, setEditing] = useState(false);
   const remove = useDeleteContact(() => navigate('/contacts'));
 
@@ -148,7 +237,9 @@ export function ContactDetailPage() {
               <dt>Organization</dt>
               <dd>
                 {contact.organization ? (
-                  <Link to={`/organizations/${contact.organization.id}`}>{contact.organization.name}</Link>
+                  <Link to={`/organizations/${contact.organization.id}`}>
+                    {contact.organization.name}
+                  </Link>
                 ) : (
                   <span className="muted">None</span>
                 )}
@@ -158,7 +249,9 @@ export function ContactDetailPage() {
               <dt>Email</dt>
               <dd>{contact.email || <span className="muted">None</span>}</dd>
               <dt>Phone</dt>
-              <dd className={contact.phone ? 'num' : undefined}>{contact.phone || <span className="muted">None</span>}</dd>
+              <dd className={contact.phone ? 'num' : undefined}>
+                {contact.phone || <span className="muted">None</span>}
+              </dd>
               <dt>Status</dt>
               <dd>{STATUS_LABELS[contact.status]}</dd>
             </dl>
@@ -174,7 +267,8 @@ export function ContactDetailPage() {
                   <li key={deal.id}>
                     <Link to={`/deals/${deal.id}`}>{deal.name}</Link>
                     <span className="o">
-                      <span className="num">{money(deal.value_cents)}</span>, closes {formatDate(deal.close_date)}
+                      <span className="num">{money(deal.value_cents)}</span>, closes{' '}
+                      {formatDate(deal.close_date)}
                     </span>
                     <span className="right">
                       {deal.is_late && <LatePill daysLate={deal.days_late} />}
@@ -211,7 +305,10 @@ export function ContactForm({ open, contact, onClose }: ContactFormProps) {
 }
 
 export function useOrganizationOptions() {
-  return useQuery({ queryKey: keys.allOrganizations, queryFn: () => api.organizations({ sort: 'name' }) });
+  return useQuery({
+    queryKey: keys.allOrganizations,
+    queryFn: () => api.organizations({ sort: 'name' }),
+  });
 }
 
 function ContactFields({ contact, onClose }: { contact: Contact | null; onClose: () => void }) {
@@ -267,7 +364,14 @@ function ContactFields({ contact, onClose }: { contact: Contact | null; onClose:
     } catch (error) {
       setBusy(false);
       if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
-        const placed = placeErrors(error.fields, ['name', 'email', 'phone', 'job_title', 'status', 'organization_id']);
+        const placed = placeErrors(error.fields, [
+          'name',
+          'email',
+          'phone',
+          'job_title',
+          'status',
+          'organization_id',
+        ]);
         setErrors(placed.errors);
         setFormError(placed.formError);
       } else setFormError('The contact did not save. Try again.');
@@ -278,16 +382,41 @@ function ContactFields({ contact, onClose }: { contact: Contact | null; onClose:
     <form ref={formRef} onSubmit={submit} noValidate>
       <div className="form-grid">
         <Field label="Name" error={errors.name} className="wide">
-          {(control) => <input {...control} value={values.name} onChange={set('name')} autoComplete="off" />}
+          {(control) => (
+            <input {...control} value={values.name} onChange={set('name')} autoComplete="off" />
+          )}
         </Field>
         <Field label="Email" error={errors.email}>
-          {(control) => <input {...control} type="email" value={values.email} onChange={set('email')} autoComplete="off" />}
+          {(control) => (
+            <input
+              {...control}
+              type="email"
+              value={values.email}
+              onChange={set('email')}
+              autoComplete="off"
+            />
+          )}
         </Field>
         <Field label="Phone" error={errors.phone}>
-          {(control) => <input {...control} type="tel" value={values.phone} onChange={set('phone')} autoComplete="off" />}
+          {(control) => (
+            <input
+              {...control}
+              type="tel"
+              value={values.phone}
+              onChange={set('phone')}
+              autoComplete="off"
+            />
+          )}
         </Field>
         <Field label="Job title" error={errors.job_title}>
-          {(control) => <input {...control} value={values.job_title} onChange={set('job_title')} autoComplete="off" />}
+          {(control) => (
+            <input
+              {...control}
+              value={values.job_title}
+              onChange={set('job_title')}
+              autoComplete="off"
+            />
+          )}
         </Field>
         <Field label="Status" error={errors.status}>
           {(control) => (

@@ -55,7 +55,10 @@ export function expectedRevenueCents(valueCents: number, probability: number): n
 }
 
 const dollars = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const dollarsAndCents = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dollarsAndCents = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 /** "$12,500", or "$16.67" when there are cents. */
 export function money(cents: number): string {
@@ -148,7 +151,20 @@ export function formatMonth(yearMonth: string): string {
 /** "November 2026" from YYYY-MM, for screen reader summaries. */
 export function formatMonthLong(yearMonth: string): string {
   const [year, month] = yearMonth.split('-').map(Number);
-  const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const names = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
   return `${names[month - 1]} ${year}`;
 }
 

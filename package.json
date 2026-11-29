@@ -11,11 +11,20 @@
     "dev:api": "uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --reload-dir backend",
     "dev:web": "npm run dev --workspace frontend",
     "seed": "uv run --directory backend python -m app.crm.seed",
+    "check": "npm run check:quick && npm run test:e2e",
+    "check:quick": "npm run lint && npm run typecheck && npm run check:secrets && npm run test:web && npm run test:api",
+    "format": "npm run format --workspace frontend && uv run ruff format backend && uv run ruff check --fix backend",
+    "lint": "npm run lint:web && npm run lint:api",
+    "lint:web": "npm run lint --workspace frontend",
+    "lint:api": "uv run ruff format --check backend && uv run ruff check backend",
+    "typecheck": "npm run typecheck:web && npm run typecheck:api",
+    "typecheck:web": "npm run typecheck --workspace frontend",
+    "typecheck:api": "uv run ty check --error-on-warning backend",
+    "check:secrets": "gitleaks git --redact --no-banner . && gitleaks dir --redact --no-banner --config .gitleaks.toml .",
     "test": "npm run test:web && npm run test:api && npm run test:e2e",
     "test:web": "npm run test --workspace frontend",
-    "test:api": "uv run pytest",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "typecheck": "npm run typecheck --workspace frontend"
+    "test:api": "uv run pytest --cov=backend/app --cov-branch --cov-report=term-missing:skip-covered --cov-fail-under=80",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "engines": {
     "node": ">=24"

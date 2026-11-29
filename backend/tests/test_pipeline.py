@@ -20,7 +20,9 @@ def _positions(board, stage):
 
 
 def _move(client, deal, stage, position):
-    response = client.post("/api/pipeline/move", json={"deal_id": deal["id"], "stage": stage, "position": position})
+    response = client.post(
+        "/api/pipeline/move", json={"deal_id": deal["id"], "stage": stage, "position": position}
+    )
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -38,7 +40,14 @@ def board_deals(client):
 
 def test_six_columns_in_order(client):
     board = client.get("/api/pipeline").json()
-    assert [column["stage"] for column in board["columns"]] == ["new", "qualified", "proposal", "negotiation", "won", "lost"]
+    assert [column["stage"] for column in board["columns"]] == [
+        "new",
+        "qualified",
+        "proposal",
+        "negotiation",
+        "won",
+        "lost",
+    ]
     assert all(column["deals"] == [] for column in board["columns"])
     assert board["open_totals"] == {"count": 0, "value_cents": 0, "expected_revenue_cents": 0}
 
@@ -106,9 +115,21 @@ def test_totals_count_open_deals_only(client):
     make_deal(client, name="W", stage="won", value_cents=50_000_00)
     make_deal(client, name="L", stage="lost", value_cents=7_000_00)
     board = client.get("/api/pipeline").json()
-    assert board["open_totals"] == {"count": 2, "value_cents": 10_033_33, "expected_revenue_cents": 1_000_00 + 1_667}
-    assert _column(board, "proposal")["totals"] == {"count": 1, "value_cents": 3_333, "expected_revenue_cents": 1_667}
-    assert _column(board, "won")["totals"] == {"count": 1, "value_cents": 50_000_00, "expected_revenue_cents": 50_000_00}
+    assert board["open_totals"] == {
+        "count": 2,
+        "value_cents": 10_033_33,
+        "expected_revenue_cents": 1_000_00 + 1_667,
+    }
+    assert _column(board, "proposal")["totals"] == {
+        "count": 1,
+        "value_cents": 3_333,
+        "expected_revenue_cents": 1_667,
+    }
+    assert _column(board, "won")["totals"] == {
+        "count": 1,
+        "value_cents": 50_000_00,
+        "expected_revenue_cents": 50_000_00,
+    }
     assert _column(board, "lost")["totals"]["expected_revenue_cents"] == 0
 
 
@@ -123,7 +144,9 @@ def test_totals_change_after_a_move(client, board_deals):
 def test_a_move_across_columns_adds_a_stage_change_entry(client, board_deals):
     _move(client, board_deals["A"], "proposal", 0)
     entries = client.get(f"/api/deals/{board_deals['A']['id']}/timeline").json()
-    assert [(e["kind"], e["from_stage"], e["to_stage"]) for e in entries] == [("stage_change", "new", "proposal")]
+    assert [(e["kind"], e["from_stage"], e["to_stage"]) for e in entries] == [
+        ("stage_change", "new", "proposal")
+    ]
 
 
 def test_a_move_to_won_or_lost_sets_the_close_date(client, board_deals, today):
@@ -153,19 +176,26 @@ def test_a_move_to_lost_does_not_promote(client):
 
 
 def test_cards_show_the_late_marker(client, today):
-    make_deal(client, name="Late", stage="proposal", close_date=(today - timedelta(days=9)).isoformat())
+    make_deal(
+        client, name="Late", stage="proposal", close_date=(today - timedelta(days=9)).isoformat()
+    )
     board = client.get("/api/pipeline").json()
     card = _column(board, "proposal")["deals"][0]
     assert card["is_late"] is True and card["days_late"] == 9
 
 
 def test_moving_a_missing_deal_is_a_404(client):
-    response = client.post("/api/pipeline/move", json={"deal_id": 99, "stage": "new", "position": 0})
+    response = client.post(
+        "/api/pipeline/move", json={"deal_id": 99, "stage": "new", "position": 0}
+    )
     assert response.status_code == 404
 
 
 def test_a_bad_stage_is_a_422(client, board_deals):
-    response = client.post("/api/pipeline/move", json={"deal_id": board_deals["A"]["id"], "stage": "maybe", "position": 0})
+    response = client.post(
+        "/api/pipeline/move",
+        json={"deal_id": board_deals["A"]["id"], "stage": "maybe", "position": 0},
+    )
     assert response.status_code == 422
 
 
@@ -177,7 +207,9 @@ def test_two_moves_in_a_row(client, board_deals):
     assert len(entries) == 1
 
 
-def test_two_moves_at_the_same_moment_keep_every_column_in_order(client, engine, today, monkeypatch):
+def test_two_moves_at_the_same_moment_keep_every_column_in_order(
+    client, engine, today, monkeypatch
+):
     # Writes take turns (db.write_transaction), so a second move reads the board only after the
     # first has saved. Here the first move pauses after reading a column, and the second starts.
     import threading
@@ -185,7 +217,9 @@ def test_two_moves_at_the_same_moment_keep_every_column_in_order(client, engine,
     from app.crm import pipeline, records
     from app.crm.schemas import PipelineMove
 
-    first, second, third = (make_deal(client, name=name)["id"] for name in ("First", "Second", "Third"))
+    first, _second, third = (
+        make_deal(client, name=name)["id"] for name in ("First", "Second", "Third")
+    )
     make_deal(client, name="Qualified one", stage="qualified")
 
     paused = threading.Event()
@@ -204,7 +238,9 @@ def test_two_moves_at_the_same_moment_keep_every_column_in_order(client, engine,
 
     def move(deal_id, stage, position):
         try:
-            pipeline.move_deal(engine, PipelineMove(deal_id=deal_id, stage=stage, position=position), today)
+            pipeline.move_deal(
+                engine, PipelineMove(deal_id=deal_id, stage=stage, position=position), today
+            )
         except Exception as error:  # noqa: BLE001 - reported below
             errors.append(error)
 

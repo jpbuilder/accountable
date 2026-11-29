@@ -20,7 +20,11 @@ export function AppShell() {
       </a>
       <div className="app">
         <aside className="side">
-          <NavLink to="/dashboard" className="wordmark" aria-label="Accountable, go to the Dashboard">
+          <NavLink
+            to="/dashboard"
+            className="wordmark"
+            aria-label="Accountable, go to the Dashboard"
+          >
             Accountable
           </NavLink>
           <nav className="nav" aria-label="Sections">
@@ -74,12 +78,25 @@ export function Page({ title, eyebrow, accent, actions, pills, children }: PageP
 /** A short message while data loads, or when it could not load. */
 export function Status({ loading, error }: { loading: boolean; error: unknown }) {
   if (loading) return <p className="empty">Loading…</p>;
-  if (error) return <p className="empty" role="alert">This did not load. Refresh the page to try again.</p>;
+  if (error)
+    return (
+      <p className="empty" role="alert">
+        This did not load. Refresh the page to try again.
+      </p>
+    );
   return null;
 }
 
 /** The page for a record that does not exist, with a link back to its list. */
-export function MissingRecord({ title, back, backLabel }: { title: string; back: string; backLabel: string }) {
+export function MissingRecord({
+  title,
+  back,
+  backLabel,
+}: {
+  title: string;
+  back: string;
+  backLabel: string;
+}) {
   return (
     <Page title={title}>
       <div className="panel not-found">

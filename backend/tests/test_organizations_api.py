@@ -4,7 +4,9 @@ from tests.helpers import errors_by_field, make_contact, make_deal, make_org, na
 
 
 def test_create_and_read(client):
-    org = make_org(client, website="northgate.example", industry="Logistics", notes="Depot in Leeds")
+    org = make_org(
+        client, website="northgate.example", industry="Logistics", notes="Depot in Leeds"
+    )
     assert org["id"] > 0
     assert org["contacts_count"] == 0 and org["deals_count"] == 0
     detail = client.get(f"/api/organizations/{org['id']}").json()
@@ -48,9 +50,9 @@ def test_update_refuses_an_empty_name(client):
     assert errors_by_field(client.patch(f"/api/organizations/{org['id']}", json={"name": " "})) == {
         "name": "Enter a name."
     }
-    assert errors_by_field(client.patch(f"/api/organizations/{org['id']}", json={"name": None})) == {
-        "name": "Enter a name."
-    }
+    assert errors_by_field(
+        client.patch(f"/api/organizations/{org['id']}", json={"name": None})
+    ) == {"name": "Enter a name."}
 
 
 def test_delete(client):
@@ -103,7 +105,9 @@ def test_sort_by_each_column_and_reverse(client):
         make_deal(client, organization_id=c["id"])
 
     def order(sort, direction="asc"):
-        return names(client.get("/api/organizations", params={"sort": sort, "order": direction}).json())
+        return names(
+            client.get("/api/organizations", params={"sort": sort, "order": direction}).json()
+        )
 
     assert order("name", "desc") == ["Charlie", "Bravo", "Alpha"]
     # Empty values sort last both ways.

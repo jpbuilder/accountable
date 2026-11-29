@@ -1,13 +1,14 @@
 """The data model in spec 4.3: tables, indexes and constraints, on a temporary database."""
 
 from datetime import date
+from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import inspect, insert
+from sqlalchemy import CursorResult, insert, inspect
 from sqlalchemy.exc import IntegrityError, StatementError
 
 from app.crm.tables import activities, contacts, deals, organizations
-from app.db import create_tables, make_engine
+from app.db import create_tables, inserted_id, make_engine
 
 NOW = "2026-11-23T09:00:00Z"
 
@@ -22,7 +23,14 @@ def fresh_engine(tmp_path):
 
 def test_startup_creates_the_six_tables(fresh_engine):
     names = set(inspect(fresh_engine).get_table_names())
-    assert names == {"organizations", "contacts", "deals", "activities", "stage_changes", "app_state"}
+    assert names == {
+        "organizations",
+        "contacts",
+        "deals",
+        "activities",
+        "stage_changes",
+        "app_state",
+    }
 
 
 def test_creating_tables_twice_is_harmless(fresh_engine):
@@ -65,8 +73,14 @@ def _org_contact_deal(conn):
     ).inserted_primary_key[0]
     deal_id = conn.execute(
         insert(deals).values(
-            name="Deal", stage="new", value_cents=100, probability=10,
-            close_date=date(2026, 12, 1), position=0, created_at=NOW, updated_at=NOW,
+            name="Deal",
+            stage="new",
+            value_cents=100,
+            probability=10,
+            close_date=date(2026, 12, 1),
+            position=0,
+            created_at=NOW,
+            updated_at=NOW,
         )
     ).inserted_primary_key[0]
     return org_id, contact_id, deal_id
@@ -74,8 +88,13 @@ def _org_contact_deal(conn):
 
 def _activity(**links):
     return insert(activities).values(
-        type="note", description="Hello", occurred_at=NOW, is_done=False,
-        created_at=NOW, updated_at=NOW, **links,
+        type="note",
+        description="Hello",
+        occurred_at=NOW,
+        is_done=False,
+        created_at=NOW,
+        updated_at=NOW,
+        **links,
     )
 
 
@@ -85,34 +104,58 @@ def test_an_activity_needs_exactly_one_of_contact_or_deal(fresh_engine):
         conn.execute(_activity(contact_id=contact_id))
         conn.execute(_activity(deal_id=deal_id))
 
-    with pytest.raises(IntegrityError):
-        with fresh_engine.begin() as conn:
-            conn.execute(_activity(contact_id=contact_id, deal_id=deal_id))
+    with pytest.raises(IntegrityError), fresh_engine.begin() as conn:
+        conn.execute(_activity(contact_id=contact_id, deal_id=deal_id))
 
-    with pytest.raises(IntegrityError):
-        with fresh_engine.begin() as conn:
-            conn.execute(_activity())
+    with pytest.raises(IntegrityError), fresh_engine.begin() as conn:
+        conn.execute(_activity())
 
 
 def test_stage_must_be_a_listed_value(fresh_engine):
-    with pytest.raises(StatementError):
-        with fresh_engine.begin() as conn:
-            conn.execute(
-                insert(deals).values(
-                    name="Deal", stage="maybe", value_cents=100, probability=10,
-                    close_date=date(2026, 12, 1), position=0, created_at=NOW, updated_at=NOW,
-                )
+    with pytest.raises(StatementError), fresh_engine.begin() as conn:
+        conn.execute(
+            insert(deals).values(
+                name="Deal",
+                stage="maybe",
+                value_cents=100,
+                probability=10,
+                close_date=date(2026, 12, 1),
+                position=0,
+                created_at=NOW,
+                updated_at=NOW,
             )
+        )
 
 
 def test_probability_and_value_ranges_are_checked(fresh_engine):
-    base = dict(
-        name="Deal", stage="new", close_date=date(2026, 12, 1), position=0,
-        created_at=NOW, updated_at=NOW,
-    )
-    with pytest.raises(IntegrityError):
-        with fresh_engine.begin() as conn:
-            conn.execute(insert(deals).values(**base, value_cents=100, probability=101))
-    with pytest.raises(IntegrityError):
-        with fresh_engine.begin() as conn:
-            conn.execute(insert(deals).values(**base, value_cents=-1, probability=10))
+    base = {
+        "name": "Deal",
+        "stage": "new",
+        "close_date": date(2026, 12, 1),
+        "position": 0,
+        "created_at": NOW,
+        "updated_at": NOW,
+    }
+    with pytest.raises(IntegrityError), fresh_engine.begin() as conn:
+        conn.execute(insert(deals).values(**base, value_cents=100, probability=101))
+    with pytest.raises(IntegrityError), fresh_engine.begin() as conn:
+        conn.execute(insert(deals).values(**base, value_cents=-1, probability=10))
+
+
+def test_inserted_id_is_the_new_rows_id(fresh_engine):
+    with fresh_engine.begin() as conn:
+        first = inserted_id(
+            conn.execute(insert(organizations).values(name="One", created_at=NOW, updated_at=NOW))
+        )
+        second = inserted_id(
+            conn.execute(insert(organizations).values(name="Two", created_at=NOW, updated_at=NOW))
+        )
+    assert (first, second) == (1, 2)
+
+
+def test_inserted_id_refuses_a_result_without_a_key():
+    # A single-row insert(table) always reports its key, so a missing one is a bug and must not
+    # pass silently as a missing id.
+    result = Mock(spec=CursorResult, inserted_primary_key=None)
+    with pytest.raises(RuntimeError, match="did not report the new row's id"):
+        inserted_id(result)

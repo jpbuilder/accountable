@@ -46,7 +46,9 @@ def move_deal(engine: Engine, move: PipelineMove, today: date) -> None:
     Across columns the stage rules apply (R12 to R14). Within a column only the place changes.
     """
     with write_transaction(engine) as conn:
-        deal = conn.execute(records.deal_select().where(deals.c.id == move.deal_id)).mappings().first()
+        deal = (
+            conn.execute(records.deal_select().where(deals.c.id == move.deal_id)).mappings().first()
+        )
         if deal is None:
             raise NotFound("Deal not found.")
         old_stage = deal["stage"]
@@ -60,7 +62,9 @@ def move_deal(engine: Engine, move: PipelineMove, today: date) -> None:
 
         if values:
             conn.execute(
-                update(deals).where(deals.c.id == deal["id"]).values(**values, updated_at=utc_timestamp())
+                update(deals)
+                .where(deals.c.id == deal["id"])
+                .values(**values, updated_at=utc_timestamp())
             )
         if move.stage != old_stage:
             records.renumber_column(conn, old_stage, old_column)

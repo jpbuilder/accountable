@@ -1,0 +1,17 @@
+# gitleaks across the repo (npm run check:secrets). It uses gitleaks' default rules. The
+# git-ignored .env holds the real secrets, so it is the one file allowed; installed packages,
+# caches and the local databases are skipped, since they are not this repo's code.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Git-ignored files that are not this repo's code"
+paths = [
+  '''(^|/)\.env$''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)\.git/''',
+  '''(^|/)(\.ruff_cache|\.pytest_cache|__pycache__|coverage|dist|test-results|playwright-report)/''',
+  '''^data/''',
+  '''^e2e/\.tmp/''',
+]

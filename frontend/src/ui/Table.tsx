@@ -2,7 +2,7 @@
 // Edit and Delete buttons on each row. The server does the sorting and searching (decision 10).
 // SearchBox and FilterTabs sit above it, and useListState keeps the settings in the address.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import type { Order } from '../api';
@@ -56,10 +56,20 @@ export function DataTable<T extends { id: number; name: string }>({
         header: 'Actions',
         cell: ({ row }) => (
           <>
-            <button type="button" className="btn btn-quiet" onClick={() => onEdit(row.original)} aria-label={`Edit ${row.original.name}`}>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => onEdit(row.original)}
+              aria-label={`Edit ${row.original.name}`}
+            >
               Edit
             </button>
-            <button type="button" className="btn btn-quiet" onClick={() => onDelete(row.original)} aria-label={`Delete ${row.original.name}`}>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => onDelete(row.original)}
+              aria-label={`Delete ${row.original.name}`}
+            >
               Delete
             </button>
           </>
@@ -81,7 +91,15 @@ export function DataTable<T extends { id: number; name: string }>({
   // Cells use plain links (TableLink), and this one handler opens them inside the app. A table
   // of 1,000 rows then renders quickly (R22).
   function onClick(event: React.MouseEvent<HTMLTableElement>) {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-table-link]');
     if (!link) return;
     event.preventDefault();
@@ -90,6 +108,10 @@ export function DataTable<T extends { id: number; name: string }>({
 
   return (
     <div className="panel table-panel">
+      {/* One delegated handler per table routes clicks on the plain links in the cells, which keeps
+          the 1,000-contact table fast (R22). The table itself is not interactive: the links are, and
+          Enter on a link fires a click that reaches this handler. Approved by the owner. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
       <table className="data-table" onClick={onClick}>
         <caption className="visually-hidden">{caption}</caption>
         <thead>
@@ -105,11 +127,26 @@ export function DataTable<T extends { id: number; name: string }>({
                   );
                 }
                 const active = column.sortKey !== undefined && column.sortKey === sort;
-                const ariaSort = active ? (order === 'asc' ? 'ascending' : 'descending') : column.sortKey ? 'none' : undefined;
+                const ariaSort = active
+                  ? order === 'asc'
+                    ? 'ascending'
+                    : 'descending'
+                  : column.sortKey
+                    ? 'none'
+                    : undefined;
                 return (
-                  <th key={header.id} scope="col" aria-sort={ariaSort} className={column.numeric ? 'num-col' : undefined}>
+                  <th
+                    key={header.id}
+                    scope="col"
+                    aria-sort={ariaSort}
+                    className={column.numeric ? 'num-col' : undefined}
+                  >
                     {column.sortKey ? (
-                      <button type="button" className="sort-button" onClick={() => onSort(column.sortKey!)}>
+                      <button
+                        type="button"
+                        className="sort-button"
+                        onClick={() => onSort(column.sortKey!)}
+                      >
                         {column.header}
                         <span className="sort-mark" aria-hidden="true">
                           {active ? (order === 'asc' ? '▲' : '▼') : ''}
@@ -136,7 +173,11 @@ export function DataTable<T extends { id: number; name: string }>({
               <tr key={row.id}>
                 {row.getAllCells().map((cell) => {
                   const column = byId.get(cell.column.id);
-                  const className = column ? (column.numeric ? 'num-col' : undefined) : 'row-actions';
+                  const className = column
+                    ? column.numeric
+                      ? 'num-col'
+                      : undefined
+                    : 'row-actions';
                   return (
                     <td key={cell.id} className={className}>
                       <table.FlexRender cell={cell} />
@@ -165,18 +206,25 @@ export function TableLink({ to, children }: { to: string; children: ReactNode })
   );
 }
 
-export function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function SearchBox({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   const [text, setText] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  // Only the typed text starts a search, so value and onChange are read through effect events.
+  const isCurrent = useEffectEvent((typed: string) => typed === value);
+  const passOn = useEffectEvent((typed: string) => onChange(typed));
 
   useEffect(() => {
-    if (text === value) return;
-    const timer = setTimeout(() => onChangeRef.current(text), 150);
+    if (isCurrent(text)) return;
+    const timer = setTimeout(() => passOn(text), 150);
     return () => clearTimeout(timer);
-    // Only the typed text starts a search.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
   useEffect(() => {
@@ -245,7 +293,11 @@ export interface ListState {
 }
 
 /** Search, sort and filter settings, kept in the address so each table keeps its own state. */
-export function useListState(defaults: { sort: string; order?: Order; filter?: string }): ListState {
+export function useListState(defaults: {
+  sort: string;
+  order?: Order;
+  filter?: string;
+}): ListState {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const sort = params.get('sort') ?? defaults.sort;
@@ -273,7 +325,11 @@ export function useListState(defaults: { sort: string; order?: Order; filter?: s
     filter,
     setQ: (value) => update({ q: value }),
     toggleSort: (sortKey) =>
-      update(sortKey === sort ? { sort: sortKey, order: order === 'asc' ? 'desc' : 'asc' } : { sort: sortKey, order: 'asc' }),
+      update(
+        sortKey === sort
+          ? { sort: sortKey, order: order === 'asc' ? 'desc' : 'asc' }
+          : { sort: sortKey, order: 'asc' },
+      ),
     setFilter: (value) => update({ filter: value === (defaults.filter ?? 'all') ? '' : value }),
   };
 }

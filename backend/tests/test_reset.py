@@ -76,12 +76,25 @@ def test_the_command_line(db_path):
     """The same module `npm run seed` runs, as a separate process."""
     env = {**os.environ, "ACCOUNTABLE_DB_PATH": str(db_path)}
     refused = subprocess.run(
-        [sys.executable, "-m", "app.crm.seed"], cwd=BACKEND, env=env, input="n\n", capture_output=True, text=True
+        [sys.executable, "-m", "app.crm.seed"],
+        cwd=BACKEND,
+        env=env,
+        input="n\n",
+        capture_output=True,
+        # Refusing exits with 1, which this test checks, so a non-zero exit must not raise.
+        check=False,
+        text=True,
     )
     assert refused.returncode == 1
     assert not db_path.exists() or _count(db_path, deals) == 0
     done = subprocess.run(
-        [sys.executable, "-m", "app.crm.seed", "--yes"], cwd=BACKEND, env=env, capture_output=True, text=True
+        [sys.executable, "-m", "app.crm.seed", "--yes"],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+        # Checked below instead, so a failure shows the command's stderr.
+        check=False,
     )
     assert done.returncode == 0, done.stderr
     assert "Reset done" in done.stdout

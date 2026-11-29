@@ -1,5 +1,6 @@
 """The sample data (spec 4.11, decision 11)."""
 
+import itertools
 from collections import Counter
 from datetime import date
 
@@ -25,7 +26,14 @@ def test_counts(data):
 
 def test_six_industries(data):
     industries = {org["industry"] for org in data["organizations"]}
-    assert industries == {"Software", "Manufacturing", "Retail", "Healthcare", "Logistics", "Professional services"}
+    assert industries == {
+        "Software",
+        "Manufacturing",
+        "Retail",
+        "Healthcare",
+        "Logistics",
+        "Professional services",
+    }
 
 
 def test_contact_statuses_and_some_without_an_organization(data):
@@ -41,7 +49,9 @@ def test_deals_at_every_stage(data):
 
 
 def test_four_late_deals_5_to_30_days_late(data):
-    late = [deal for deal in data["deals"] if rules.is_late(deal["stage"], deal["close_date"], TODAY)]
+    late = [
+        deal for deal in data["deals"] if rules.is_late(deal["stage"], deal["close_date"], TODAY)
+    ]
     assert len(late) == 4
     assert all(5 <= rules.days_late(deal["close_date"], TODAY) <= 30 for deal in late)
 
@@ -55,7 +65,9 @@ def test_open_deals_otherwise_close_in_the_coming_months(data):
 
 def test_a_won_deal_in_each_of_the_last_12_months(data):
     won_months = {
-        (deal["close_date"].year, deal["close_date"].month) for deal in data["deals"] if deal["stage"] == "won"
+        (deal["close_date"].year, deal["close_date"].month)
+        for deal in data["deals"]
+        if deal["stage"] == "won"
     }
     assert set(rules.last_twelve_months(TODAY)) <= won_months
     assert all(deal["close_date"] <= TODAY for deal in data["deals"] if deal["stage"] == "won")
@@ -89,7 +101,7 @@ def test_every_deal_that_moved_has_stage_changes_that_end_at_its_stage(data):
             assert path, deal["name"]
             assert path[0]["from_stage"] == "new"
             assert path[-1]["to_stage"] == deal["stage"]
-            for before, after in zip(path, path[1:]):
+            for before, after in itertools.pairwise(path):
                 assert before["to_stage"] == after["from_stage"]
 
 
@@ -119,7 +131,10 @@ def test_no_timestamp_is_today_or_later(data):
     # The sample data loads at any time of day, so nothing may be later than now.
     cutoff = TODAY.isoformat()
     assert all(a["occurred_at"][:10] <= cutoff for a in data["activities"])
-    newest = max([a["occurred_at"] for a in data["activities"]] + [c["changed_at"] for c in data["stage_changes"]])
+    newest = max(
+        [a["occurred_at"] for a in data["activities"]]
+        + [c["changed_at"] for c in data["stage_changes"]]
+    )
     assert newest < f"{TODAY.isoformat()}T23:59:59Z"
 
 
@@ -130,11 +145,15 @@ def test_the_output_is_the_same_on_every_run():
 
 def test_dates_follow_the_load_day():
     later = build_sample_data(date(2027, 3, 1))
-    won_months = {(d["close_date"].year, d["close_date"].month) for d in later["deals"] if d["stage"] == "won"}
+    won_months = {
+        (d["close_date"].year, d["close_date"].month) for d in later["deals"] if d["stage"] == "won"
+    }
     assert (2027, 3) in won_months and (2026, 4) in won_months
 
 
-@pytest.mark.parametrize("today", [date(2026, 1, 1), date(2026, 3, 1), date(2028, 2, 29), date(2026, 12, 31)])
+@pytest.mark.parametrize(
+    "today", [date(2026, 1, 1), date(2026, 3, 1), date(2028, 2, 29), date(2026, 12, 31)]
+)
 def test_edge_days_still_give_valid_data(today):
     data = build_sample_data(today, DEFAULT)
     assert len(data["deals"]) == 60

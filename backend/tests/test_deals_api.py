@@ -1,6 +1,6 @@
 """Deals through the API (R6, R7, R13, decision 15)."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 
@@ -35,7 +35,9 @@ def test_a_new_deals_close_date_is_30_days_from_today(client, today):
     assert deal["close_date"] == (today + timedelta(days=30)).isoformat()
 
 
-@pytest.mark.parametrize(("stage", "usual"), [("new", 10), ("qualified", 25), ("negotiation", 75), ("won", 100)])
+@pytest.mark.parametrize(
+    ("stage", "usual"), [("new", 10), ("qualified", 25), ("negotiation", 75), ("won", 100)]
+)
 def test_a_new_deal_takes_its_stages_usual_probability(client, stage, usual):
     assert make_deal(client, stage=stage)["probability"] == usual
 
@@ -52,7 +54,10 @@ def test_creating_adds_no_stage_change(client):
 def test_expected_revenue_is_rounded_to_the_cent(client):
     deal = make_deal(client, value_cents=12_345, probability=10)
     assert deal["expected_revenue_cents"] == 1_235
-    assert make_deal(client, value_cents=2_500_000, stage="proposal")["expected_revenue_cents"] == 1_250_000
+    assert (
+        make_deal(client, value_cents=2_500_000, stage="proposal")["expected_revenue_cents"]
+        == 1_250_000
+    )
 
 
 def test_late_marker(client, today):
@@ -68,11 +73,21 @@ def test_missing_links_are_a_422(client):
     errors = errors_by_field(
         client.post(
             "/api/deals",
-            json={"name": "D", "stage": "new", "value_cents": 1, "organization_id": 5, "contact_id": 6},
+            json={
+                "name": "D",
+                "stage": "new",
+                "value_cents": 1,
+                "organization_id": 5,
+                "contact_id": 6,
+            },
         )
     )
     assert errors == {"organization_id": "This organization does not exist."}
-    errors = errors_by_field(client.post("/api/deals", json={"name": "D", "stage": "new", "value_cents": 1, "contact_id": 6}))
+    errors = errors_by_field(
+        client.post(
+            "/api/deals", json={"name": "D", "stage": "new", "value_cents": 1, "contact_id": 6}
+        )
+    )
     assert errors == {"contact_id": "This contact does not exist."}
 
 
@@ -86,7 +101,12 @@ def test_update_fields_without_a_stage_change(client):
     body = client.patch(
         f"/api/deals/{deal['id']}", json={"name": "Renamed", "value_cents": 500, "probability": 60}
     ).json()
-    assert (body["name"], body["value_cents"], body["probability"], body["stage"]) == ("Renamed", 500, 60, "proposal")
+    assert (body["name"], body["value_cents"], body["probability"], body["stage"]) == (
+        "Renamed",
+        500,
+        60,
+        "proposal",
+    )
     # A probability set by hand stays while the stage does not change.
     body = client.patch(f"/api/deals/{deal['id']}", json={"value_cents": 900}).json()
     assert body["probability"] == 60
@@ -95,7 +115,9 @@ def test_update_fields_without_a_stage_change(client):
 def test_update_refuses_nulls_for_required_fields(client):
     deal = make_deal(client)
     for field in ("name", "stage", "value_cents", "close_date", "probability"):
-        assert field in errors_by_field(client.patch(f"/api/deals/{deal['id']}", json={field: None}))
+        assert field in errors_by_field(
+            client.patch(f"/api/deals/{deal['id']}", json={field: None})
+        )
 
 
 def test_delete_and_404(client):
@@ -134,8 +156,23 @@ def test_sort_by_each_column(client):
     org_z = make_org(client, name="Zulu Ltd")
     org_a = make_org(client, name="Alpha Ltd")
     contact = make_contact(client, name="Carla")
-    make_deal(client, name="One", stage="won", value_cents=100, organization_id=org_z["id"], close_date="2026-12-03")
-    make_deal(client, name="Two", stage="new", value_cents=300, organization_id=org_a["id"], contact_id=contact["id"], close_date="2026-12-01")
+    make_deal(
+        client,
+        name="One",
+        stage="won",
+        value_cents=100,
+        organization_id=org_z["id"],
+        close_date="2026-12-03",
+    )
+    make_deal(
+        client,
+        name="Two",
+        stage="new",
+        value_cents=300,
+        organization_id=org_a["id"],
+        contact_id=contact["id"],
+        close_date="2026-12-01",
+    )
     make_deal(client, name="Three", stage="proposal", value_cents=200, close_date="2026-12-02")
 
     def order(sort, direction="asc"):
@@ -158,7 +195,14 @@ def test_rows_carry_names_for_the_table(client):
     contact = make_contact(client)
     make_deal(client, organization_id=org["id"], contact_id=contact["id"])
     row = client.get("/api/deals").json()[0]
-    for key in ("organization_name", "contact_name", "expected_revenue_cents", "is_late", "days_late", "position"):
+    for key in (
+        "organization_name",
+        "contact_name",
+        "expected_revenue_cents",
+        "is_late",
+        "days_late",
+        "position",
+    ):
         assert key in row
 
 

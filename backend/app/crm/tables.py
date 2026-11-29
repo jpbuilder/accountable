@@ -34,7 +34,14 @@ ACTIVITY_TYPES = ("note", "call", "email")
 
 def _choice(name: str, values: tuple[str, ...]) -> Enum:
     """A text column limited to the listed values, with a CHECK constraint in the database."""
-    return Enum(*values, name=name, native_enum=False, create_constraint=True, length=16, validate_strings=True)
+    return Enum(
+        *values,
+        name=name,
+        native_enum=False,
+        create_constraint=True,
+        length=16,
+        validate_strings=True,
+    )
 
 
 organizations = Table(

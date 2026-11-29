@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import os
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import URL, Connection, Engine, MetaData, create_engine
+from sqlalchemy import URL, Connection, CursorResult, Engine, MetaData, create_engine
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB_PATH = REPO_ROOT / "data" / "accountable.db"
@@ -43,7 +43,7 @@ _write_lock = threading.Lock()
 
 
 @contextmanager
-def write_transaction(engine: Engine) -> Iterator[Connection]:
+def write_transaction(engine: Engine) -> Generator[Connection]:
     """A write request's transaction, one at a time (spec 4.2).
 
     pysqlite starts SQLite's transaction only at the first INSERT, UPDATE or DELETE, so the reads
@@ -54,6 +54,18 @@ def write_transaction(engine: Engine) -> Iterator[Connection]:
     """
     with _write_lock, engine.begin() as conn:
         yield conn
+
+
+def inserted_id(result: CursorResult) -> int:
+    """The id of the one row an INSERT just added.
+
+    SQLAlchemy types the key as optional because a bulk or textual insert has none. Every insert
+    here adds one row through insert(table), so a missing key is a bug, not a user error.
+    """
+    key = result.inserted_primary_key
+    if key is None:
+        raise RuntimeError("The insert did not report the new row's id.")
+    return key[0]
 
 
 def create_tables(engine: Engine) -> None:

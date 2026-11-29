@@ -21,7 +21,8 @@ export function Field({ label, error, hint, className, children }: FieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
-  const describedBy = [hint ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined;
+  const describedBy =
+    [hint ? hintId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div className={['field', className].filter(Boolean).join(' ')}>
       <label htmlFor={id}>{label}</label>
@@ -56,13 +57,16 @@ export function checkName(value: string): string {
 }
 
 export function checkLength(value: string, limit: number): string {
-  return value.trim().length > limit ? `Use ${limit.toLocaleString('en-US')} characters or fewer.` : '';
+  return value.trim().length > limit
+    ? `Use ${limit.toLocaleString('en-US')} characters or fewer.`
+    : '';
 }
 
 export function checkEmail(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length > 200) return 'Use 200 characters or fewer.';
-  if (trimmed && !/^[^@\s]+@[^@\s]+$/.test(trimmed)) return 'Enter an email address, such as name@example.com.';
+  if (trimmed && !/^[^@\s]+@[^@\s]+$/.test(trimmed))
+    return 'Enter an email address, such as name@example.com.';
   return '';
 }
 
@@ -93,6 +97,11 @@ export function placeErrors(
  * For an edit, only the fields whose value differs from the record's. A form opened on older data
  * then cannot undo a change made since, such as a contact's promotion to customer (R14).
  */
-export function changedFields<T extends Record<string, unknown>>(next: T, record: Record<string, unknown>): Partial<T> {
-  return Object.fromEntries(Object.entries(next).filter(([field, value]) => value !== record[field])) as Partial<T>;
+export function changedFields<T extends Record<string, unknown>>(
+  next: T,
+  record: Record<string, unknown>,
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(next).filter(([field, value]) => value !== record[field]),
+  ) as Partial<T>;
 }

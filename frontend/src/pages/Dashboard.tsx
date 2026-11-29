@@ -9,8 +9,25 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
-import { api, keys, refreshAll, type DashboardData, type FollowUp, type TimelineEntry } from '../api';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  Line,
+  LineChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  api,
+  keys,
+  refreshAll,
+  type DashboardData,
+  type FollowUp,
+  type TimelineEntry,
+} from '../api';
 import {
   STAGE_LABELS,
   entryLabel,
@@ -72,15 +89,30 @@ function DashboardBody({ data }: { data: DashboardData }) {
   return (
     <>
       <section className="panel hero" aria-label="Key figures">
-        <Figure colour={COLOURS.seaGreen} label="Revenue won" value={moneyWhole(data.revenue_won.value_cents ?? 0)} note="Last 12 months, USD" />
-        <Figure colour={COLOURS.cerulean} label="Deals won" value={String(data.deals_won.count)} note="Last 12 months" />
+        <Figure
+          colour={COLOURS.seaGreen}
+          label="Revenue won"
+          value={moneyWhole(data.revenue_won.value_cents ?? 0)}
+          note="Last 12 months, USD"
+        />
+        <Figure
+          colour={COLOURS.cerulean}
+          label="Deals won"
+          value={String(data.deals_won.count)}
+          note="Last 12 months"
+        />
         <Figure
           colour={COLOURS.marigold}
           label="Open pipeline"
           value={moneyWhole(data.open_pipeline.value_cents ?? 0)}
           note={`${plural(data.open_pipeline.count, 'open deal')}, USD`}
         />
-        <Figure colour={COLOURS.coral} label="Expected revenue" value={moneyWhole(data.expected_revenue.value_cents ?? 0)} note="From open deals, USD" />
+        <Figure
+          colour={COLOURS.coral}
+          label="Expected revenue"
+          value={moneyWhole(data.expected_revenue.value_cents ?? 0)}
+          note="From open deals, USD"
+        />
       </section>
 
       <div className="grid">
@@ -129,7 +161,17 @@ function DashboardBody({ data }: { data: DashboardData }) {
   );
 }
 
-function Figure({ colour, label, value, note }: { colour: string; label: string; value: string; note: string }) {
+function Figure({
+  colour,
+  label,
+  value,
+  note,
+}: {
+  colour: string;
+  label: string;
+  value: string;
+  note: string;
+}) {
   return (
     <div>
       <div className="lbl">
@@ -143,12 +185,21 @@ function Figure({ colour, label, value, note }: { colour: string; label: string;
 }
 
 function RevenueChart({ months }: { months: DashboardData['months'] }) {
-  const rows = months.map((month) => ({ label: formatMonth(month.month), revenue: month.revenue_cents }));
+  const rows = months.map((month) => ({
+    label: formatMonth(month.month),
+    revenue: month.revenue_cents,
+  }));
   const ticks = roundTicks(Math.max(0, ...months.map((month) => month.revenue_cents)));
   return (
     <>
       <div className="chart-box" aria-hidden="true">
-        <LineChart responsive style={{ width: '100%', height: 320 }} data={rows} margin={{ top: 12, right: 24, bottom: 4, left: 8 }} accessibilityLayer={false}>
+        <LineChart
+          responsive
+          style={{ width: '100%', height: 320 }}
+          data={rows}
+          margin={{ top: 12, right: 24, bottom: 4, left: 8 }}
+          accessibilityLayer={false}
+        >
           <CartesianGrid vertical={false} stroke={COLOURS.seaMist} />
           <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} dy={8} />
           <YAxis
@@ -188,15 +239,36 @@ function RevenueChart({ months }: { months: DashboardData['months'] }) {
 }
 
 function DealsWonChart({ months }: { months: DashboardData['months'] }) {
-  const rows = months.map((month) => ({ label: formatMonth(month.month).slice(0, 3), won: month.deals_won }));
+  const rows = months.map((month) => ({
+    label: formatMonth(month.month).slice(0, 3),
+    won: month.deals_won,
+  }));
   return (
     <>
       <div className="chart-box" aria-hidden="true">
-        <BarChart responsive style={{ width: '100%', height: 300 }} data={rows} margin={{ top: 24, right: 8, bottom: 4, left: 0 }} accessibilityLayer={false}>
+        <BarChart
+          responsive
+          style={{ width: '100%', height: 300 }}
+          data={rows}
+          margin={{ top: 24, right: 8, bottom: 4, left: 0 }}
+          accessibilityLayer={false}
+        >
           <CartesianGrid vertical={false} stroke={COLOURS.seaMist} />
           <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} dy={8} />
-          <YAxis allowDecimals={false} tick={AXIS_TICK} axisLine={false} tickLine={false} width={32} />
-          <Bar dataKey="won" fill={COLOURS.cerulean} radius={[6, 6, 0, 0]} maxBarSize={30} isAnimationActive={false}>
+          <YAxis
+            allowDecimals={false}
+            tick={AXIS_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={32}
+          />
+          <Bar
+            dataKey="won"
+            fill={COLOURS.cerulean}
+            radius={[6, 6, 0, 0]}
+            maxBarSize={30}
+            isAnimationActive={false}
+          >
             <LabelList dataKey="won" position="top" style={AXIS_TICK} />
           </Bar>
         </BarChart>
@@ -220,13 +292,22 @@ function PipelineVisual({ stages }: { stages: DashboardData['open_by_stage'] }) 
         ) : (
           stages
             .filter((stage) => stage.value_cents > 0)
-            .map((stage) => <span key={stage.stage} style={{ flex: stage.value_cents, background: STAGE_COLOURS[stage.stage] }} />)
+            .map((stage) => (
+              <span
+                key={stage.stage}
+                style={{ flex: stage.value_cents, background: STAGE_COLOURS[stage.stage] }}
+              />
+            ))
         )}
       </div>
       <ul className="legrow">
         {stages.map((stage) => (
           <li key={stage.stage}>
-            <i className="dot" style={{ background: STAGE_COLOURS[stage.stage] }} aria-hidden="true" />
+            <i
+              className="dot"
+              style={{ background: STAGE_COLOURS[stage.stage] }}
+              aria-hidden="true"
+            />
             <span className="nm">{STAGE_LABELS[stage.stage]}</span>
             <span className="v">
               {money(stage.value_cents)}, {plural(stage.count, 'deal')}
@@ -246,7 +327,13 @@ function Funnel({ steps }: { steps: DashboardData['funnel'] }) {
         <li key={step.stage} className="fun">
           <span>{STAGE_LABELS[step.stage]}</span>
           <div className="area" aria-hidden="true">
-            <div className="bar" style={{ width: `${(step.count / widest) * 100}%`, background: STAGE_COLOURS[step.stage] }} />
+            <div
+              className="bar"
+              style={{
+                width: `${(step.count / widest) * 100}%`,
+                background: STAGE_COLOURS[step.stage],
+              }}
+            />
           </div>
           <span className="count">{step.count}</span>
         </li>
@@ -258,7 +345,8 @@ function Funnel({ steps }: { steps: DashboardData['funnel'] }) {
 function FollowUps({ items }: { items: FollowUp[] }) {
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState('');
-  if (items.length === 0) return <p className="empty">No follow-ups are overdue or due in the next 7 days.</p>;
+  if (items.length === 0)
+    return <p className="empty">No follow-ups are overdue or due in the next 7 days.</p>;
   async function markDone(item: FollowUp, box: HTMLInputElement) {
     setFailed('');
     try {
@@ -283,16 +371,24 @@ function FollowUps({ items }: { items: FollowUp[] }) {
           const path = `/${item.record_type === 'contact' ? 'contacts' : 'deals'}/${item.record_id}`;
           return (
             <li key={item.activity_id} className="item">
-              <input type="checkbox" aria-label={`Mark done: ${item.description}`} onChange={(event) => markDone(item, event.currentTarget)} />
+              <input
+                type="checkbox"
+                aria-label={`Mark done: ${item.description}`}
+                onChange={(event) => markDone(item, event.currentTarget)}
+              />
               <div>
                 <div className="t">{item.description}</div>
                 <div className="o">
                   <Link to={path}>{item.record_name}</Link>
-                  {item.organization_name && item.organization_name !== item.record_name ? `, ${item.organization_name}` : ''}, due{' '}
-                  {formatDate(item.follow_up_date)}
+                  {item.organization_name && item.organization_name !== item.record_name
+                    ? `, ${item.organization_name}`
+                    : ''}
+                  , due {formatDate(item.follow_up_date)}
                 </div>
               </div>
-              <span className={`pill ${item.bucket === 'overdue' ? 'pill-over' : 'pill-soon'}`}>{followUpLabel(item.bucket, item.days)}</span>
+              <span className={`pill ${item.bucket === 'overdue' ? 'pill-over' : 'pill-soon'}`}>
+                {followUpLabel(item.bucket, item.days)}
+              </span>
             </li>
           );
         })}
@@ -314,7 +410,12 @@ function RecentActivity({ entries }: { entries: TimelineEntry[] }) {
               <br />
               {formatTime(entry.at)}
             </time>
-            <i style={{ background: entry.kind === 'activity' ? COLOURS.cerulean : COLOURS.marigold }} aria-hidden="true" />
+            <i
+              style={{
+                background: entry.kind === 'activity' ? COLOURS.cerulean : COLOURS.marigold,
+              }}
+              aria-hidden="true"
+            />
             <div>
               <div className="t">{entryLabel(entry)}</div>
               <div className="o">
@@ -332,12 +433,22 @@ function RecentActivity({ entries }: { entries: TimelineEntry[] }) {
 export function roundTicks(max: number): number[] {
   if (max <= 0) return [0, 2_500_000, 5_000_000, 7_500_000, 10_000_000];
   const power = 10 ** Math.floor(Math.log10(max / 5));
-  const step = [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((candidate) => Math.ceil(max / candidate) <= 5)!;
+  const step = [1, 2, 2.5, 5, 10]
+    .map((factor) => factor * power)
+    .find((candidate) => Math.ceil(max / candidate) <= 5)!;
   return Array.from({ length: Math.ceil(max / step) + 1 }, (_, index) => index * step);
 }
 
 /** The figures behind a chart, as a table a screen reader can read. */
-function ChartTable({ caption, headers, rows }: { caption: string; headers: string[]; rows: string[][] }) {
+function ChartTable({
+  caption,
+  headers,
+  rows,
+}: {
+  caption: string;
+  headers: string[];
+  rows: string[][];
+}) {
   return (
     <table className="visually-hidden">
       <caption>{caption}</caption>
@@ -353,7 +464,15 @@ function ChartTable({ caption, headers, rows }: { caption: string; headers: stri
       <tbody>
         {rows.map((row) => (
           <tr key={row[0]}>
-            {row.map((cell, index) => (index === 0 ? <th key={index} scope="row">{cell}</th> : <td key={index}>{cell}</td>))}
+            {row.map((cell, index) =>
+              index === 0 ? (
+                <th key={index} scope="row">
+                  {cell}
+                </th>
+              ) : (
+                <td key={index}>{cell}</td>
+              ),
+            )}
           </tr>
         ))}
       </tbody>

@@ -40,21 +40,27 @@ def test_detail_lists_the_deals(client):
 
 
 def test_a_missing_organization_is_a_422(client):
-    errors = errors_by_field(client.post("/api/contacts", json={"name": "P", "organization_id": 999}))
+    errors = errors_by_field(
+        client.post("/api/contacts", json={"name": "P", "organization_id": 999})
+    )
     assert errors == {"organization_id": "This organization does not exist."}
 
 
 def test_update_and_clear_the_organization(client):
     org = make_org(client)
     contact = make_contact(client, organization_id=org["id"])
-    body = client.patch(f"/api/contacts/{contact['id']}", json={"organization_id": None, "status": "customer"}).json()
+    body = client.patch(
+        f"/api/contacts/{contact['id']}", json={"organization_id": None, "status": "customer"}
+    ).json()
     assert body["organization_id"] is None and body["organization"] is None
     assert body["status"] == "customer"
 
 
 def test_update_refuses_a_null_status(client):
     contact = make_contact(client)
-    assert "status" in errors_by_field(client.patch(f"/api/contacts/{contact['id']}", json={"status": None}))
+    assert "status" in errors_by_field(
+        client.patch(f"/api/contacts/{contact['id']}", json={"status": None})
+    )
 
 
 def test_delete_and_404(client):
@@ -106,9 +112,25 @@ def test_filter_and_search_together(client):
 def test_sorts_by_name_by_default_and_by_each_column(client):
     org_b = make_org(client, name="Bravo Co")
     org_a = make_org(client, name="Alpha Co")
-    make_contact(client, name="Zed", job_title="Buyer", status="customer", organization_id=org_a["id"])
-    make_contact(client, name="amy", job_title="", status="lead", organization_id=org_b["id"], email="z@x.example")
-    make_contact(client, name="Max", job_title="Analyst", status="qualified", email="a@x.example", phone="0123")
+    make_contact(
+        client, name="Zed", job_title="Buyer", status="customer", organization_id=org_a["id"]
+    )
+    make_contact(
+        client,
+        name="amy",
+        job_title="",
+        status="lead",
+        organization_id=org_b["id"],
+        email="z@x.example",
+    )
+    make_contact(
+        client,
+        name="Max",
+        job_title="Analyst",
+        status="qualified",
+        email="a@x.example",
+        phone="0123",
+    )
 
     def order(sort=None, direction="asc"):
         params = {"order": direction}

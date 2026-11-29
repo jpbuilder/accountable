@@ -10,7 +10,9 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 
 TEXT_CALL = re.compile(r"(?<![\w.])text\s*\(|\bsqlalchemy\.text\s*\(|\bsql\.text\s*\(")
-STRING_EXECUTE = re.compile(r"\.(?:execute|executescript|executemany|exec_driver_sql)\s*\(\s*[rbfu]*['\"]")
+STRING_EXECUTE = re.compile(
+    r"\.(?:execute|executescript|executemany|exec_driver_sql)\s*\(\s*[rbfu]*['\"]"
+)
 TEXT_IMPORT = re.compile(r"from\s+sqlalchemy(?:\.sql)?\s+import\s+[^\n]*\btext\b")
 
 
@@ -21,7 +23,11 @@ def _sources():
 
 
 def test_no_text_calls():
-    offenders = [str(path) for path, source in _sources() if TEXT_CALL.search(source) or TEXT_IMPORT.search(source)]
+    offenders = [
+        str(path)
+        for path, source in _sources()
+        if TEXT_CALL.search(source) or TEXT_IMPORT.search(source)
+    ]
     assert offenders == []
 
 

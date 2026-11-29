@@ -60,9 +60,11 @@ describe('money (R24)', () => {
 
 describe('probability and expected revenue', () => {
   it('matches the usual probabilities in R13', () => {
-    expect(['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'].map((s) => usualProbability(s as never))).toEqual([
-      10, 25, 50, 75, 100, 0,
-    ]);
+    expect(
+      ['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'].map((s) =>
+        usualProbability(s as never),
+      ),
+    ).toEqual([10, 25, 50, 75, 100, 0]);
   });
 
   it('rounds expected revenue half up to the cent, as the backend does', () => {
@@ -132,10 +134,12 @@ describe('dates and times (R24)', () => {
 
 describe('timeline labels (R11, R12)', () => {
   it('labels stage changes', () => {
-    expect(entryLabel({ kind: 'stage_change', from_stage: 'proposal', to_stage: 'negotiation' })).toBe(
-      'Moved from Proposal to Negotiation',
+    expect(
+      entryLabel({ kind: 'stage_change', from_stage: 'proposal', to_stage: 'negotiation' }),
+    ).toBe('Moved from Proposal to Negotiation');
+    expect(entryLabel({ kind: 'stage_change', from_stage: 'negotiation', to_stage: 'won' })).toBe(
+      'Moved from Negotiation to Won',
     );
-    expect(entryLabel({ kind: 'stage_change', from_stage: 'negotiation', to_stage: 'won' })).toBe('Moved from Negotiation to Won');
   });
 
   it('labels activities by type', () => {
