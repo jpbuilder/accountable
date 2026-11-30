@@ -9,7 +9,7 @@ The stack is in [TECH_STACK.md](TECH_STACK.md), and the look follows the brand s
 How to read this document:
 
 - Section 1 says what Accountable is, and section 2 who uses it.
-- Section 3 lists what Accountable does, as numbered requirements (R1 to R24).
+- Section 3 lists what Accountable does, as numbered requirements (R1 to R25).
 - Section 4 is the design: the stack, the data, the rules, the API, the screens, the look, the sample data and the tests.
 - Section 5 lists the design decisions and the reason for each.
 - Section 6 gives the acceptance criteria, with the requirements and tests that cover each one.
@@ -171,7 +171,7 @@ The backend works out every figure from the data, so the figures always match th
 
 ### Look and feel
 
-**R20. Brand and layout.** The app follows the brand skill for fonts, colours, surfaces and tone. Where brand guidance and general design advice differ, the brand wins. Accountable is light mode only. The layout works at 1280 px wide and wider. The Dashboard is visually strong: the figures, the two charts, the pipeline visual and the funnel.
+**R20. Brand and layout.** The app follows the brand skill for fonts, colours, surfaces and tone. Where brand guidance and general design advice differ, the brand wins. Light mode is the default, and dark mode is a choice (R25). The layout works at 1280 px wide and wider. The Dashboard is visually strong: the figures, the two charts, the pipeline visual and the funnel.
 
 **R21. Keyboard and labels.** Every action works from the keyboard. That covers sorting, searching, filtering, adding, editing, deleting, logging an activity, marking a follow-up done and moving a card (R15).
 
@@ -187,11 +187,20 @@ The backend works out every figure from the data, so the figures always match th
 
 **R24. Formats.** Amounts show a dollar sign and thousands separators, for example $12,500. Column headings and chart titles that show amounts also say USD. Dates show as 23 Nov 2026. Times show in the computer's local time zone.
 
+**R25. Dark mode.** A switch labelled "Dark mode" sits at the foot of the sidebar, so it is on every page. It turns dark mode on and off at once, with no reload.
+
+- Light mode is the default. Light mode looks exactly as it did before dark mode was added, apart from the switch.
+- The choice is kept in this browser and survives a reload and a restart of the app. Another browser, or a browser whose saved choice is cleared, starts in light mode.
+- Dark mode covers every section, every page and every part of a page: the sidebar, tables, pills, the pipeline board, the charts, dialogs, forms and messages.
+- Text in dark mode meets the same contrast rules as light mode (4.8). Focus stays visible.
+- The page opens in the saved mode straight away, with no flash of the other mode.
+
 ### Not in Accountable yet
 
 - Sign-in, user accounts, several people sharing the same data, or a record of who did what
 - Reaching Accountable from anywhere but the computer it runs on
-- A dark mode or a layout for phones
+- A layout for phones
+- Following the computer's own dark mode setting
 - AI features
 - Email, calendar or phone integrations
 - Currencies other than US dollars
@@ -242,13 +251,15 @@ lefthook.yml              the git pre-commit hook (4.12)
 .github/workflows/ci.yml  CI: the secret scan, then npm run check, on every push (4.12)
 .claude/                  Claude Code project settings, the brand skill and the agent hooks (4.12)
 frontend/                 React app
+  index.html              the page, with the script that sets the saved mode before the app loads (4.9)
   src/
     App.tsx               routes, one table of paths
     main.tsx              entry point: query client and styles
     api.ts                calls to /api and query keys
     format.ts             money, dates and timeline labels (R24)
     board.ts              pipeline moves and totals (4.9)
-    styles/               colour tokens, fonts and global styles
+    theme.ts              the light or dark choice, kept in the browser (R25)
+    styles/               colour tokens for both modes, fonts and global styles
     ui/                   shared pieces: app shell, table, dialog, pills, timeline, activity form, form field
     pages/                one file per section: list, detail view and record form; and the not-found page
     test/                 shared test setup and render helper
@@ -392,12 +403,12 @@ The server makes the final check. The forms apply the same rules first, so the p
 
 ### 4.7 Screens
 
-Every page has the same frame. A white sidebar panel holds the Accountable wordmark (Instrument Serif) and the five links. The main area sits on the page background. Each page has its heading, then its tools (search, filter, Add button), then its content.
+Every page has the same frame. A sidebar panel holds the Accountable wordmark (Instrument Serif) and the five links, with the Dark mode switch at its foot (R25). The main area sits on the page background. Each page has its heading, then its tools (search, filter, Add button), then its content.
 
 **Dashboard**
 
 - Heading "Dashboard", with the accent line "How sales are going" in Instrument Serif.
-- Row 1: one white panel with four figures side by side. Each has a small colour dot, a label, a large figure in JetBrains Mono and a line of context, such as "Last 12 months" or "22 open deals". The large figures shrink from 40 px on narrower screens, so seven-figure amounts fit at 1280 px.
+- Row 1: one panel with four figures side by side. Each has a small colour dot, a label, a large figure in JetBrains Mono and a line of context, such as "Last 12 months" or "22 open deals". The large figures shrink from 40 px on narrower screens, so seven-figure amounts fit at 1280 px.
 - Row 2: the revenue line chart, full width.
 - Row 3: the pipeline visual, full width. One stacked bar in stage order, with a tile under it for each stage that gives its name, value and count.
 - Row 4: the deals-won bar chart (7 of 12 columns) and the funnel (5 of 12).
@@ -409,7 +420,7 @@ Every page has the same frame. A white sidebar panel holds the Accountable wordm
 
 **Deals**: search, the stage filter, Add deal and the table. The detail page has the name as heading, a stage label, the Late marker if late, the fields with links to the organization and the main contact, the Timeline with a Log activity button, and Edit and Delete.
 
-**Pipeline**: heading "Pipeline", then a panel with the open totals (open deals, open value and expected revenue). Six lanes, one per stage, sit on the page background. Each lane header is a pill in the stage colour with the stage name and the deal count. Under it are the lane's value and expected revenue, then an Add deal button, then the cards. A card is white and shows the deal name (a link), the organization, the value, the probability, the close date and the Late marker if late.
+**Pipeline**: heading "Pipeline", then a panel with the open totals (open deals, open value and expected revenue). Six lanes, one per stage, sit on the page background. Each lane header is a pill in the stage colour with the stage name and the deal count. Under it are the lane's value and expected revenue, then an Add deal button, then the cards. A card is a panel and shows the deal name (a link), the organization, the value, the probability, the close date and the Late marker if late.
 
 **Dialogs**: the add and edit forms, the activity form and the delete confirmation. Each opens over the page, traps focus and closes with Escape.
 
@@ -425,7 +436,7 @@ Every page has the same frame. A white sidebar panel holds the Accountable wordm
 
 **Colours (light mode)**
 
-These are tokens on `:root`, in `frontend/src/styles/tokens.css`. The brand skill gives the first set. The darker variants are added here so that small text passes contrast checks. The ratios are WCAG contrast ratios.
+These are tokens on `:root`, in `frontend/src/styles/tokens.css`. Dark mode gives the same tokens other values (below). The brand skill gives the first set. The darker variants are added here so that small text passes contrast checks. The ratios are WCAG contrast ratios.
 
 | Token | Hex | Used for | Text on it |
 |---|---|---|---|
@@ -453,10 +464,49 @@ Rules that follow from these values:
 - Stage colours are the same wherever a stage appears: New Sea Green, Qualified Marigold, Proposal Coral, Negotiation Cerulean, Won Midnight, Lost Sea Mist. A stage label that is text uses the dark variant where needed, so Negotiation labels use Cerulean dark.
 - Sea Green, Marigold and Coral lead the multi-series sets, as the brand asks. Raspberry is not a stage colour. It means late or alert.
 
+**Colours (dark mode)**
+
+Dark mode sets `data-theme="dark"` on the `<html>` element. A second block in `tokens.css`, `:root[data-theme='dark']`, gives the tokens below their dark values. Light mode has no attribute, so `:root` alone applies. Every colour in the app, including hover shades, the dialog backdrop and the chart colours, is a token in `tokens.css`. No other file holds a colour value or checks the mode to pick one.
+
+The brand gives the page and panel colours and Sea Mist as the ink. The other dark values are added here so that text passes the same contrast checks as light mode: at least 4.5:1 for text, and at least 3:1 for chart shapes and the focus ring against what they sit on. Ratios are against black panels unless stated.
+
+| Token | Light | Dark | Used for in dark mode | Contrast in dark mode |
+|---|---|---|---|---|
+| Page | `#F0F4F5` | `#04232E` | Page background, pipeline lanes | Ink 11.2:1 |
+| Panel | `#FFFFFF` | `#000000` | Panels, cards, tables, dialogs, the sidebar | Ink 14.4:1 |
+| Ink | `#073B4C` | `#CDD8DB` | Text and headings | 14.4:1, 11.2:1 on Page |
+| Ink 2 | `#3D5E68` | `#8FA6AD` | Secondary text | 8.2:1, 6.4:1 on Page |
+| Sea Green ink | `#05805F` | `#06D6A0` | Sea Green text | 11.1:1 |
+| Marigold ink | `#8A5D00` | `#FFC145` | Marigold text | 13.0:1 |
+| Coral ink | `#A34A24` | `#F78C6B` | Coral text | 8.9:1 |
+| Cerulean ink | `#0E7090` | `#5BC0E3` | Cerulean text and links in a colour | 10.1:1 |
+| Late text | `#B3173F` | `#FF8FA8` | Late label text | 7.6:1 on Late tint |
+| Late tint | `#FBE3EA` | `#3D0F1C` | Late label background | |
+| Mist tint | `#E6EEF0` | `#12333E` | Row hover, filter tab hover, quiet fills | Ink 9.2:1, Ink 2 5.2:1 |
+| Strong fill | `#073B4C` | `#CDD8DB` | Current sidebar link, chosen filter tab, skip link, chart tooltip | Its text, 12:1 light (white), 8.3:1 dark (Midnight) |
+| Won | `#073B4C` | `#2C7D96` | Won stage: pill, bar, funnel | White text 4.7:1. 4.5:1 against Panel, 3.5:1 against Page |
+| Gridline | `#CDD8DB` | `#24444F` | Chart gridlines | Decorative |
+| Backdrop | `rgba(7, 59, 76, 0.45)` | `rgba(0, 0, 0, 0.7)` | Behind an open dialog | |
+
+These stay the same in both modes, with the same text on them:
+
+- Sea Green, Marigold, Coral and Sea Mist fills, with Midnight text (6.4:1, 7.5:1, 5.1:1 and 8.3:1). The primary button stays Sea Green with Midnight text; the secondary button stays Sea Mist with Midnight text.
+- Cerulean as chart fills and the focus ring: 5.3:1 against Panel, 4.1:1 against Page.
+- Cerulean dark and Raspberry dark fills with white text (5.6:1 and 6.8:1): the Negotiation label and the Delete button.
+- Raspberry for the Late dot and alert shapes: 5.8:1 against Panel.
+- The hover shades of the primary, secondary and Delete buttons (`#05C793`, `#BFCDD1`, `#9C1336`), now tokens.
+
+Rules that follow:
+
+- In light mode the ink variants are darker than the brand colours. In dark mode the brand's Sea Green, Marigold and Coral are already light enough for text on black, so the ink variants take the brand values, as the brand skill asks ("lighten them on dark ones"). Cerulean and Raspberry text use the lighter values above.
+- Midnight cannot be the Won colour on a dark page, as it would barely show. Dark mode uses a lighter Midnight, `#2C7D96`, for Won, still with white text (decision 22).
+- The Strong fill swaps: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
+- The page sets the CSS `color-scheme` to match the mode, so Chrome's own parts (scrollbars, date and time pickers, the checkbox and select controls) follow it too.
+
 **Surfaces**
 
-- Panels are white and rounded, about 14 px. They have no outline, no border and no shadow.
-- Table rows are separated by space. A row shows a light Sea Mist tint on hover. There are no dividing lines at the top of the page or on one edge of a panel.
+- Panels are rounded, about 14 px: white in light mode and black in dark mode, as the brand skill gives. They have no outline, no border and no shadow.
+- Table rows are separated by space. A row shows the Mist tint on hover. There are no dividing lines at the top of the page or on one edge of a panel.
 - The focus ring is a 3 px Cerulean ring outside the control.
 - No gradients. Charts use flat fills.
 
@@ -466,8 +516,9 @@ Rules that follow from these values:
 - Deals-won bars: Cerulean.
 - Pipeline visual: one stacked bar in stage order (Sea Green, Marigold, Coral, Cerulean), with a tile under it for each stage that gives its name, value and count.
 - Funnel: five horizontal bars, New to Won, centred on one axis, in the stage colours. Counts sit at the right in JetBrains Mono.
-- Gridlines in Sea Mist. Axis labels in Midnight, JetBrains Mono, 12 px.
+- Gridlines in the Gridline token. Axis labels in Ink, JetBrains Mono, 12 px. The tooltip uses the Strong fill.
 - The line and bar charts each have a hidden table of their figures for screen readers. The pipeline visual and the funnel show their figures as text.
+- Chart colours come from the tokens, in both modes. Recharts sets colours as SVG attributes, which cannot read CSS variables, so the Dashboard reads the token values from the page's computed style and draws the charts again when the mode changes. The stacked bar and the funnel are HTML blocks and use the tokens in CSS.
 
 **Tone**
 
@@ -477,7 +528,11 @@ Plain business English. Short labels, such as "Add deal", "Save", "Cancel", "Del
 
 Amounts show the dollar sign, for example $12,500. Percentages show as 50%. Dates show as 23 Nov 2026. These follow R24.
 
-**Dark mode** is not built. The brand's dark tokens are not used.
+**The Dark mode switch** (R25)
+
+- A `<button role="switch">` with the visible label "Dark mode" and `aria-checked` set to the current mode. It sits at the foot of the sidebar panel, under the five links. Space and Enter toggle it, as for any button.
+- The track is Sea Mist when off and Sea Green when on, with a Midnight knob, so it has the same look in both modes. The word "Dark mode" is always shown, so colour is not the only signal (R21).
+- It has the usual focus ring.
 
 ### 4.9 Frontend structure
 
@@ -506,7 +561,14 @@ Data handling:
 - Links in table cells are plain links, opened by one handler on the table. This keeps the 1,000-contact table fast.
 - There is no React `<StrictMode>`: the app is served in development mode (decision 13), where StrictMode renders everything twice.
 
-Shared pieces live in `ui/`: AppShell; Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; ActivityForm, which the contact and deal pages both use; and Field, the labelled field with its error and the checks in 4.6, which all four forms use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes. The line and bar charts use Recharts directly; the stacked pipeline bar and the funnel are sized blocks.
+Dark mode (R25):
+
+- `theme.ts` reads and saves the choice. It is kept in the browser's `localStorage` under the key `accountable-theme`, as `light` or `dark`. A missing or unknown value means light. If `localStorage` cannot be read or written, the switch still works until the page is closed, and nothing is shown as an error.
+- A small script in `index.html`, before the app loads, reads the saved choice and sets `data-theme` on `<html>`. The page then opens in the right mode with no flash of light mode (R25). It is the only script in `index.html` besides the app's entry point.
+- The switch sets or removes `data-theme`, saves the choice and tells the Dashboard charts to read their colours again (4.8). Nothing else in the app knows the mode.
+- Nothing is sent to the backend. The backend and the API do not change.
+
+Shared pieces live in `ui/`: AppShell, with the Dark mode switch; Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; ActivityForm, which the contact and deal pages both use; and Field, the labelled field with its error and the checks in 4.6, which all four forms use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes. The line and bar charts use Recharts directly; the stacked pipeline bar and the funnel are sized blocks.
 
 ### 4.10 Backend structure
 
@@ -588,8 +650,8 @@ Prerequisites: Node.js 24 or later (26 is the current LTS), uv, Google Chrome fo
 |---|---|---|
 | Rules | pytest | Probability rule, expected revenue rounding, late deals, funnel counts, the 12-month window, follow-up windows, timeline order |
 | API and domain modules | pytest with a temporary database | Every endpoint. Validation. Delete clean-up (R8). Pipeline moves and positions. Stage change entries. Customer promotion. Dashboard figures with a fixed date. Startup does not reload sample data after deletes. Reset. Sample data contents. Restart keeps data (a test starts a second app instance on the same file). No raw SQL: a test searches the backend source for `text(` and for string-based `execute` calls. |
-| Frontend logic | Vitest | Money and date formatting, board moves and totals, timeline labels |
-| Components | Vitest and Testing Library | Headings set `aria-sort`. Forms show errors beside fields. The confirmation shows the impact text and focuses Cancel. Dialogs trap and return focus. Pipeline moves are announced, and a refused move is put back. |
+| Frontend logic | Vitest | Money and date formatting, board moves and totals, timeline labels. Reading and saving the mode: light by default, an unknown value read as light, and a `localStorage` that fails. |
+| Components | Vitest and Testing Library | Headings set `aria-sort`. Forms show errors beside fields. The confirmation shows the impact text and focuses Cancel. Dialogs trap and return focus. Pipeline moves are announced, and a refused move is put back. The Dark mode switch has its label and `aria-checked`, sets `data-theme` and saves the choice. |
 | End to end | Playwright Test in `e2e/`, with installed Chrome | The journeys below. |
 | Manual | Checklist in section 7 | Mac, Linux and Windows, in Chrome (criterion 8) |
 
@@ -610,6 +672,9 @@ End-to-end journeys, in `e2e/tests/`. Every test fails on any console error and 
 | `layout.spec.ts` | At 1280 px there is no sideways scrolling. The six pipeline columns fit on the screen. | 7 |
 | `performance.spec.ts` | Each screen, the five sections and the three detail pages, shows its main content within one second on the sample data. The same check on the large profile (500 deals, 1,000 contacts). | R22 |
 | `smoke.spec.ts` | The health check answers `ok`, and the app opens with a main heading. | 1 |
+| `theme.spec.ts` | The app opens in light mode. The switch is on every page. Turning it on makes the page dark at once; after a reload and on another section it is still dark. Turning it off brings light mode back, also after a reload. The page and panel colours match the tokens in each mode. Light mode's colours on the Dashboard and the Pipeline are the same as before this change. | 9 |
+| `accessibility.spec.ts` (dark) | The same axe scan of every page, and of an open dialog, in dark mode. It finds no serious or critical violations, which covers colour contrast. | 9 |
+| `screenshots.spec.ts` | Saves screenshots of the Dashboard and the Pipeline at 1280 px, in light and dark mode, to `docs/changes/dark-mode/`, for review by eye. | 7, 9 |
 
 The end-to-end run starts its own backend and frontend, on ports 8010 and 5180. It sets `ACCOUNTABLE_DB_PATH` to `e2e/.tmp/test.db`, rebuilds that database with the sample data, and then runs. The restart test starts a second pair on ports 8020 and 5190, with `e2e/.tmp/persistence.db`. The real `data/accountable.db` is never touched.
 
@@ -624,7 +689,7 @@ The choices behind the design, with the reason for each. A change that reverses 
 5. **A single name field for contacts.**
 6. **"Coming up" means today through seven days from today**, inclusive (R10).
 7. **Lost deals are left out of the funnel.** Lost is an end state, not a stage further on.
-8. **Stage colours.** The funnel and the pipeline use Sea Green, Marigold, Coral and Cerulean in that order. Won is Midnight and Lost is Sea Mist. That keeps Raspberry for late and alert signals. The brand skill puts Raspberry fifth in a set of five, but a Raspberry Won bar would read as an alert.
+8. **Stage colours.** The funnel and the pipeline use Sea Green, Marigold, Coral and Cerulean in that order. Won is Midnight (a lighter Midnight in dark mode, decision 22) and Lost is Sea Mist. That keeps Raspberry for late and alert signals. The brand skill puts Raspberry fifth in a set of five, but a Raspberry Won bar would read as an alert.
 9. **Chart types.** Line for revenue won per month. Bar for deals won per month. Stacked bar for open value by stage. Funnel for the cumulative counts.
 10. **Search and sort happen on the server.** Lists return every match, which is at most 1,000 rows, so there is no paging.
 11. **Sample data dates are relative** to the day the data loads.
@@ -638,6 +703,9 @@ The choices behind the design, with the reason for each. A change that reverses 
 19. **Dashboard and pipeline design.** Mockup option D (`docs/mockups/option-d.html`) was chosen from the four mockups in `docs/mockups/`. Its layout is used in 4.7 and 4.8. Options A to C stay in the repo for reference.
 20. **Package layout.** The backend has one package for the CRM, `backend/app/crm/`, so a later area such as ERP can sit beside it. The backend has two layers: thin routes, and domain modules that hold the reads and writes. There is no repository layer, no generic CRUD base and no dependency container. The frontend keeps shared pieces in `ui/` and each section's page, forms and detail views in `pages/`. A shared helper is extracted only when a third case needs it, as `ui/Field.tsx` is for the four forms.
 21. **Quality checks, and one lint exception.** `npm run check` (4.12) must pass before work is done, and no rule is weakened without the owner's approval. The frontend uses TypeScript 6.0 until typescript-eslint supports TypeScript 7. The one approved exception is in `ui/Table.tsx`: the table's single delegated click handler for the links in its cells (R22) turns off jsx-a11y's `click-events-have-key-events` and `no-noninteractive-element-interactions` on that line only. The table is not interactive itself; the links are, and they work from the keyboard.
+22. **Dark mode colours.** The brand skill gives the dark page (`#04232E`), pure black panels and Sea Mist as the ink, and they are used as given. The rest of the dark values in 4.8 are added to pass the contrast rules. Won becomes `#2C7D96`, a lighter Midnight, because Midnight barely shows on the dark page; it keeps white text and still reads as the end of the pipeline, not as an alert.
+23. **Dark mode lives in the tokens.** Both modes give values to the same tokens in `tokens.css`, switched by `data-theme` on `<html>`. Components use tokens only, so a colour changes in one place and no component checks the mode. The charts read the tokens too (4.8).
+24. **The choice is kept in the browser.** `localStorage` needs no backend change and fits one person on one computer. A choice kept on the server, for several people or several browsers, waits for sign-in. Following the computer's own dark mode setting is not built: light stays the default until the person chooses.
 
 ## 6. Acceptance criteria
 
@@ -653,6 +721,7 @@ Accountable works when all of these are true. Section 4.13 and section 7 check t
 | 6. The Dashboard's figures match the data, and they reflect a deal marked won or a new follow-up. | R10, R17 | pytest: dashboard with a fixed date. End to end: tiles change after a deal is won. |
 | 7. Every screen is sharp, modern and professional, and follows the brand. The Dashboard is visually strong, with a line chart, a bar chart and a visual of the pipeline. Someone judges it by eye, against the brand guidelines. | R20, R24 | Screenshots at 1280 px for review. Manual checklist. |
 | 8. Someone has used it end to end in Google Chrome, on Mac, Linux and Windows, the way a salesperson would: every section and every action, each screen checked by eye, with no errors in the browser's console. Passing tests is necessary, but it isn't enough. | R21, R22, R23 | End to end: no console errors, speed, keyboard pass. Manual checklist on each operating system. |
+| 9. A Dark mode switch on every page turns every section dark, including charts, dialogs and messages, and the choice is still there after a reload. Light mode stays the default and looks as it did. Dark mode text passes the same contrast checks, and someone judges both modes by eye against the brand. | R20, R21, R25 | End to end: theme journey, axe scan in dark mode, screenshots of the Dashboard and the Pipeline in both modes. Manual checklist. |
 
 ## 7. Manual check (criterion 8)
 
@@ -667,3 +736,4 @@ Run on each of Mac, Linux and Windows, in Google Chrome. Record the date and the
 - [ ] Run `npm run seed -- --yes`. The sample data returns.
 - [ ] Turn off the Wi-Fi. The app still runs.
 - [ ] Check the keyboard announcements on the Pipeline with a screen reader.
+- [ ] Turn on Dark mode. Walk through every section, open a dialog, trigger a form error, and look at the charts. Reload: it is still dark. Turn it off: light mode looks as before.
