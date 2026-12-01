@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardData } from '../api';
 import { renderWithProviders, stubFetch } from '../test/render';
-import { DashboardPage, roundTicks } from './Dashboard';
+import { setTheme } from '../theme';
+import { CHART_TOKENS, DashboardPage, LIGHT_CHART_COLOURS, roundTicks } from './Dashboard';
 
 const MONTHS = [
   '2025-12',
@@ -188,5 +191,132 @@ describe('a follow-up that does not save (R10)', () => {
       '"Call Priya Shah about the depot quote" was not marked done. Try again.',
     );
     expect(box).not.toBeChecked();
+  });
+});
+
+/** The custom properties in a block of tokens.css, with var() references resolved. */
+function tokensIn(block: string): Record<string, string> {
+  const raw = Object.fromEntries(
+    [...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]),
+  );
+  const resolve = (value: string): string =>
+    value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => resolve(raw[name]));
+  return Object.fromEntries(Object.entries(raw).map(([name, value]) => [name, resolve(value)]));
+}
+
+// Vitest runs from the frontend folder.
+const TOKENS_CSS = readFileSync(path.join(process.cwd(), 'src/styles/tokens.css'), 'utf8');
+const LIGHT_TOKENS = tokensIn(TOKENS_CSS.slice(0, TOKENS_CSS.indexOf("[data-theme='dark']")));
+const DARK_TOKENS = {
+  ...LIGHT_TOKENS,
+  ...tokensIn(TOKENS_CSS.slice(TOKENS_CSS.indexOf("[data-theme='dark']"))),
+};
+
+/**
+ * Stand in for the CSS that jsdom does not load: the page's tokens take `light`, or `dark` while
+ * data-theme="dark" is set. Recharts also needs a size to draw in.
+ */
+function fakeTokens(light: Record<string, string>, dark: Record<string, string>) {
+  const real = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    if (element !== document.documentElement) return real(element, pseudo);
+    const values = document.documentElement.getAttribute('data-theme') === 'dark' ? dark : light;
+    return { getPropertyValue: (name: string) => values[name] ?? '' } as CSSStyleDeclaration;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ width: 800, height: 320 }),
+  );
+}
+
+async function renderCharts() {
+  stubFetch({ 'GET /dashboard': DATA });
+  const { container } = renderWithProviders(<DashboardPage />);
+  await waitFor(() => expect(container.querySelector('.recharts-line-curve')).not.toBeNull());
+  return {
+    line: () => container.querySelector('.recharts-line-curve')!.getAttribute('stroke'),
+    point: () => container.querySelector('.recharts-line-dot')!.getAttribute('fill'),
+    bar: () => container.querySelector('.recharts-bar-rectangle path')!.getAttribute('fill'),
+    gridline: () =>
+      container.querySelector('.recharts-cartesian-grid line')!.getAttribute('stroke'),
+    axis: () =>
+      container.querySelector('.recharts-cartesian-axis-tick-value')!.getAttribute('fill'),
+    tooltip: () =>
+      (container.querySelector('.recharts-default-tooltip') as HTMLElement).style.background,
+    container,
+  };
+}
+
+describe('Dashboard colours (R25, spec 4.8)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  it('draws the charts in the token values', async () => {
+    const tokens = { ...DARK_TOKENS, '--sea-green': '#010203', '--cerulean': '#040506' };
+    fakeTokens(tokens, tokens);
+    const chart = await renderCharts();
+    expect(chart.line()).toBe('#010203');
+    expect(chart.bar()).toBe('#040506');
+    expect(chart.point()).toBe('#000000');
+    expect(chart.gridline()).toBe('#24444f');
+    expect(chart.axis()).toBe('#cdd8db');
+    expect(chart.tooltip()).toBe('rgb(205, 216, 219)');
+  });
+
+  it('draws the charts again when the mode changes', async () => {
+    fakeTokens(LIGHT_TOKENS, DARK_TOKENS);
+    const chart = await renderCharts();
+    expect([chart.gridline(), chart.axis(), chart.point()]).toEqual([
+      '#cdd8db',
+      '#073b4c',
+      '#ffffff',
+    ]);
+    act(() => setTheme('dark'));
+    expect([chart.gridline(), chart.axis(), chart.point()]).toEqual([
+      '#24444f',
+      '#cdd8db',
+      '#000000',
+    ]);
+    act(() => setTheme('light'));
+    expect([chart.gridline(), chart.axis(), chart.point()]).toEqual([
+      '#cdd8db',
+      '#073b4c',
+      '#ffffff',
+    ]);
+  });
+
+  it('falls back to the light tokens when no CSS is loaded', async () => {
+    const fromCss = Object.fromEntries(
+      Object.entries(CHART_TOKENS).map(([role, token]) => [role, LIGHT_TOKENS[token]]),
+    );
+    expect(LIGHT_CHART_COLOURS).toEqual(fromCss);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ width: 800, height: 320 }),
+    );
+    const chart = await renderCharts();
+    expect(chart.line()).toBe(LIGHT_CHART_COLOURS.line);
+    expect(chart.gridline()).toBe(LIGHT_CHART_COLOURS.gridline);
+  });
+
+  it('gives the stacked bar and the funnel the stage tokens', async () => {
+    stubFetch({ 'GET /dashboard': DATA });
+    const { container } = renderWithProviders(<DashboardPage />);
+    await screen.findByText('Lost deals are not counted.');
+    const stack = [...container.querySelectorAll<HTMLElement>('.stack span')];
+    expect(stack.map((block) => block.style.background)).toEqual([
+      'var(--stage-new)',
+      'var(--stage-qualified)',
+      'var(--stage-proposal)',
+      'var(--stage-negotiation)',
+    ]);
+    const funnel = [...container.querySelectorAll<HTMLElement>('.fun .bar')];
+    expect(funnel.map((bar) => bar.style.background)).toEqual([
+      'var(--stage-new)',
+      'var(--stage-qualified)',
+      'var(--stage-proposal)',
+      'var(--stage-negotiation)',
+      'var(--stage-won)',
+    ]);
   });
 });

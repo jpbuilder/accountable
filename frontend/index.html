@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>Accountable</title>
+    <script>
+      // Dark mode (R25, spec 4.9): set the saved mode before the page paints, so a page saved as
+      // dark never opens light for a moment. The key matches THEME_KEY in src/theme.ts.
+      try {
+        if (localStorage.getItem('accountable-theme') === 'dark')
+          document.documentElement.setAttribute('data-theme', 'dark');
+      } catch {
+        // localStorage is blocked: stay in light mode.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

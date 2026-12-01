@@ -43,37 +43,66 @@ import {
   plural,
   type Stage,
 } from '../format';
+import { useTheme } from '../theme';
 import { Page, Status } from '../ui/AppShell';
 
-// SVG attributes cannot read CSS variables, so the chart colours are written out (spec 4.8).
-const COLOURS = {
-  seaGreen: '#06D6A0',
-  marigold: '#FFC145',
-  coral: '#F78C6B',
-  cerulean: '#118AB2',
-  midnight: '#073B4C',
-  seaMist: '#CDD8DB',
-  white: '#FFFFFF',
-};
-
+/** The token behind each stage's colour (decision 8), for the sized blocks' inline styles. */
 export const STAGE_COLOURS: Record<Stage, string> = {
-  new: COLOURS.seaGreen,
-  qualified: COLOURS.marigold,
-  proposal: COLOURS.coral,
-  negotiation: COLOURS.cerulean,
-  won: COLOURS.midnight,
-  lost: COLOURS.seaMist,
+  new: 'var(--stage-new)',
+  qualified: 'var(--stage-qualified)',
+  proposal: 'var(--stage-proposal)',
+  negotiation: 'var(--stage-negotiation)',
+  won: 'var(--stage-won)',
+  lost: 'var(--stage-lost)',
 };
 
-const AXIS_TICK = { fill: COLOURS.midnight, fontFamily: 'JetBrains Mono, monospace', fontSize: 12 };
-const TOOLTIP_STYLE = {
-  background: COLOURS.midnight,
-  border: 0,
-  borderRadius: 10,
-  color: COLOURS.white,
-  fontFamily: 'Instrument Sans, sans-serif',
-  fontSize: 13,
+// The tokens the Recharts charts use. Recharts writes colours as SVG attributes, which cannot read
+// var(--…), so useChartColours() reads their values from the page (spec 4.8).
+export const CHART_TOKENS = {
+  line: '--sea-green',
+  bar: '--cerulean',
+  point: '--panel',
+  tooltip: '--strong',
+  tooltipText: '--on-strong',
+  gridline: '--gridline',
+  axis: '--ink',
+} as const;
+
+export type ChartColours = Record<keyof typeof CHART_TOKENS, string>;
+
+/**
+ * The light values of CHART_TOKENS, used only when the tokens cannot be read, as in unit tests,
+ * where no CSS is loaded. A test checks that they match the light block of tokens.css.
+ */
+export const LIGHT_CHART_COLOURS: ChartColours = {
+  line: '#06d6a0',
+  bar: '#118ab2',
+  point: '#ffffff',
+  tooltip: '#073b4c',
+  tooltipText: '#ffffff',
+  gridline: '#cdd8db',
+  axis: '#073b4c',
 };
+
+/** The chart colours from the page's tokens, in the current mode. */
+export function readChartColours(): ChartColours {
+  const style = window.getComputedStyle(document.documentElement);
+  const entries = Object.entries(CHART_TOKENS).map(([role, token]) => {
+    const value = style.getPropertyValue(token).trim();
+    return [role, value || LIGHT_CHART_COLOURS[role as keyof ChartColours]];
+  });
+  return Object.fromEntries(entries) as ChartColours;
+}
+
+/** The chart colours, read again whenever the mode changes, so the charts redraw in it. */
+export function useChartColours(): ChartColours {
+  useTheme();
+  return readChartColours();
+}
+
+function axisTick(colours: ChartColours) {
+  return { fill: colours.axis, fontFamily: 'JetBrains Mono, monospace', fontSize: 12 };
+}
 
 export function DashboardPage() {
   const query = useQuery({ queryKey: keys.dashboard, queryFn: api.dashboard });
@@ -90,25 +119,25 @@ function DashboardBody({ data }: { data: DashboardData }) {
     <>
       <section className="panel hero" aria-label="Key figures">
         <Figure
-          colour={COLOURS.seaGreen}
+          colour="var(--sea-green)"
           label="Revenue won"
           value={moneyWhole(data.revenue_won.value_cents ?? 0)}
           note="Last 12 months, USD"
         />
         <Figure
-          colour={COLOURS.cerulean}
+          colour="var(--cerulean)"
           label="Deals won"
           value={String(data.deals_won.count)}
           note="Last 12 months"
         />
         <Figure
-          colour={COLOURS.marigold}
+          colour="var(--marigold)"
           label="Open pipeline"
           value={moneyWhole(data.open_pipeline.value_cents ?? 0)}
           note={`${plural(data.open_pipeline.count, 'open deal')}, USD`}
         />
         <Figure
-          colour={COLOURS.coral}
+          colour="var(--coral)"
           label="Expected revenue"
           value={moneyWhole(data.expected_revenue.value_cents ?? 0)}
           note="From open deals, USD"
@@ -190,6 +219,8 @@ function RevenueChart({ months }: { months: DashboardData['months'] }) {
     revenue: month.revenue_cents,
   }));
   const ticks = roundTicks(Math.max(0, ...months.map((month) => month.revenue_cents)));
+  const colours = useChartColours();
+  const tick = axisTick(colours);
   return (
     <>
       <div className="chart-box" aria-hidden="true">
@@ -200,31 +231,38 @@ function RevenueChart({ months }: { months: DashboardData['months'] }) {
           margin={{ top: 12, right: 24, bottom: 4, left: 8 }}
           accessibilityLayer={false}
         >
-          <CartesianGrid vertical={false} stroke={COLOURS.seaMist} />
-          <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} dy={8} />
+          <CartesianGrid vertical={false} stroke={colours.gridline} />
+          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} dy={8} />
           <YAxis
             tickFormatter={moneyAxis}
             ticks={ticks}
             domain={[0, ticks[ticks.length - 1]]}
-            tick={AXIS_TICK}
+            tick={tick}
             axisLine={false}
             tickLine={false}
             width={64}
           />
           <Tooltip
             formatter={(value) => [money(Number(value)), 'Revenue won']}
-            contentStyle={TOOLTIP_STYLE}
-            labelStyle={{ color: COLOURS.white, fontWeight: 600 }}
-            itemStyle={{ color: COLOURS.white }}
-            cursor={{ stroke: COLOURS.seaMist }}
+            contentStyle={{
+              background: colours.tooltip,
+              border: 0,
+              borderRadius: 10,
+              color: colours.tooltipText,
+              fontFamily: 'Instrument Sans, sans-serif',
+              fontSize: 13,
+            }}
+            labelStyle={{ color: colours.tooltipText, fontWeight: 600 }}
+            itemStyle={{ color: colours.tooltipText }}
+            cursor={{ stroke: colours.gridline }}
           />
           <Line
             type="linear"
             dataKey="revenue"
-            stroke={COLOURS.seaGreen}
+            stroke={colours.line}
             strokeWidth={3}
-            dot={{ r: 5, fill: COLOURS.white, stroke: COLOURS.seaGreen, strokeWidth: 3 }}
-            activeDot={{ r: 6, fill: COLOURS.seaGreen, stroke: COLOURS.white, strokeWidth: 2 }}
+            dot={{ r: 5, fill: colours.point, stroke: colours.line, strokeWidth: 3 }}
+            activeDot={{ r: 6, fill: colours.line, stroke: colours.point, strokeWidth: 2 }}
             isAnimationActive={false}
           />
         </LineChart>
@@ -243,6 +281,8 @@ function DealsWonChart({ months }: { months: DashboardData['months'] }) {
     label: formatMonth(month.month).slice(0, 3),
     won: month.deals_won,
   }));
+  const colours = useChartColours();
+  const tick = axisTick(colours);
   return (
     <>
       <div className="chart-box" aria-hidden="true">
@@ -253,23 +293,17 @@ function DealsWonChart({ months }: { months: DashboardData['months'] }) {
           margin={{ top: 24, right: 8, bottom: 4, left: 0 }}
           accessibilityLayer={false}
         >
-          <CartesianGrid vertical={false} stroke={COLOURS.seaMist} />
-          <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} dy={8} />
-          <YAxis
-            allowDecimals={false}
-            tick={AXIS_TICK}
-            axisLine={false}
-            tickLine={false}
-            width={32}
-          />
+          <CartesianGrid vertical={false} stroke={colours.gridline} />
+          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} dy={8} />
+          <YAxis allowDecimals={false} tick={tick} axisLine={false} tickLine={false} width={32} />
           <Bar
             dataKey="won"
-            fill={COLOURS.cerulean}
+            fill={colours.bar}
             radius={[6, 6, 0, 0]}
             maxBarSize={30}
             isAnimationActive={false}
           >
-            <LabelList dataKey="won" position="top" style={AXIS_TICK} />
+            <LabelList dataKey="won" position="top" style={tick} />
           </Bar>
         </BarChart>
       </div>
@@ -288,7 +322,7 @@ function PipelineVisual({ stages }: { stages: DashboardData['open_by_stage'] }) 
     <>
       <div className="stack" aria-hidden="true">
         {total === 0 ? (
-          <span style={{ flex: 1, background: COLOURS.seaMist }} />
+          <span style={{ flex: 1, background: 'var(--sea-mist)' }} />
         ) : (
           stages
             .filter((stage) => stage.value_cents > 0)
@@ -412,7 +446,7 @@ function RecentActivity({ entries }: { entries: TimelineEntry[] }) {
             </time>
             <i
               style={{
-                background: entry.kind === 'activity' ? COLOURS.cerulean : COLOURS.marigold,
+                background: entry.kind === 'activity' ? 'var(--cerulean)' : 'var(--marigold)',
               }}
               aria-hidden="true"
             />

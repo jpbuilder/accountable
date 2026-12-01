@@ -1,7 +1,20 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { AppShell, MissingRecord, Page, Status, parseRecordId } from './AppShell';
+
+function renderShell() {
+  render(
+    <MemoryRouter initialEntries={['/contacts']}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/contacts" element={<p>Contacts page</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
 
 describe('AppShell (spec 4.7)', () => {
   it('has a skip link, the five sections and the page in main', () => {
@@ -33,6 +46,62 @@ describe('AppShell (spec 4.7)', () => {
       'page',
     );
     expect(within(screen.getByRole('main')).getByText('Contacts page')).toBeInTheDocument();
+  });
+});
+
+describe('the Dark mode switch (R25)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  it('is a switch named "Dark mode" at the foot of the sidebar, off at first', () => {
+    renderShell();
+    const toggle = screen.getByRole('switch', { name: 'Dark mode' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    const side = toggle.closest('aside')!;
+    expect(side.lastElementChild).toBe(toggle);
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+  });
+
+  it('turns dark mode on when clicked, and off again', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const toggle = screen.getByRole('switch', { name: 'Dark mode' });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(localStorage.getItem('accountable-theme')).toBe('dark');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+    expect(localStorage.getItem('accountable-theme')).toBe('light');
+  });
+
+  it('works with Space and Enter', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const toggle = screen.getByRole('switch', { name: 'Dark mode' });
+    toggle.focus();
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(localStorage.getItem('accountable-theme')).toBe('dark');
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+    expect(localStorage.getItem('accountable-theme')).toBe('light');
+  });
+
+  it('starts checked when dark is saved', () => {
+    // As the script in index.html does before the app loads.
+    localStorage.setItem('accountable-theme', 'dark');
+    document.documentElement.setAttribute('data-theme', 'dark');
+    renderShell();
+    expect(screen.getByRole('switch', { name: 'Dark mode' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 });
 

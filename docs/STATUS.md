@@ -89,6 +89,13 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
   - Tested: the pre-commit hook on staged test files (formatted and staged again; a lint error stops it), its gitleaks command in a throwaway repo (a staged fake token fails it); the Stop hook with a failing check, a passing one and `stop_hook_active`; the `.env` hook with 12 sample tool calls and two live attempts.
 - Day 4 CI, 29 Nov 2026, on the `harness` branch: `.github/workflows/ci.yml`, one job named `check` (spec 4.12). gitleaks 8.30.1 runs first, then `npm run check`; the Playwright HTML report (new, in `e2e/.tmp/playwright-report/`) is uploaded when a run fails. Actions: checkout v7, setup-node v7, setup-uv v10.4.0, upload-artifact v7. The first run on the fork, for d13497a, passed in about 3.5 minutes.
 - Day 4 improve, 29 Nov 2026, on the `harness` branch: `docs/IMPROVE.md`, the step that improves the harness after each change's review fixes and before its merge. `AGENTS.md` points to it.
+- Dark mode, 30 Nov 2026, on the `dark-mode` branch, from `docs/changes/dark-mode/plan.md` Phases 1 to 7 (R25). Not committed yet.
+  - Phase 1 first: `theme.spec.ts` pinned the computed colours of light mode (Dashboard, Pipeline, Deals table, the dialogs, the button hovers and the charts) on the unchanged code, and still passes after the change.
+  - Every colour is now a token in `tokens.css`, with a `:root[data-theme='dark']` block for the dark values and `color-scheme` in each mode. `global.css` and the Dashboard use tokens only. The one exception is the Dashboard's fallback table of light chart colours, used when no CSS is loaded; a unit test checks that it matches `tokens.css`.
+  - `theme.ts` reads, saves and applies the choice (`localStorage['accountable-theme']`); the script in `index.html` sets `data-theme` before the page paints. The Dark mode switch sits at the foot of the sidebar. The Recharts charts read the tokens again when the mode changes.
+  - Error text and failure messages use the new `--alert-text` token, as the Late label does; spec 4.8's table now says so. The "+ Add deal" button in a pipeline lane keeps Midnight text on its Sea Mist fill, so it stays readable in dark mode. Checkboxes and radio buttons take `--cerulean-ink`, which is the same colour as before in light mode.
+  - Tests: Vitest 222 to 240, pytest 293, Playwright 59 to 79 (the theme journey and the dark axe pass), plus 4 screenshot tests that run only with `SAVE_SCREENSHOTS=1`. `npm run check` passes. Frontend coverage 98/95/99/99%.
+  - Screenshots of the Dashboard and the Pipeline in both modes are in `docs/changes/dark-mode/`.
 
 ## Decisions made during the build
 
@@ -110,7 +117,7 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 
 - Run `npm install`, `npm run dev` and `npm test` on Linux and Windows (plan Phase 0 and Phase 9). Only Mac has been checked.
 - The manual checklist in spec section 7, by a person, in Chrome on Mac, Linux and Windows. Record the date and the result here.
-- Judge each screen by eye against option D and the brand (criterion 7).
+- Judge each screen by eye against option D and the brand (criterion 7), in light and dark mode (criterion 9).
 - Check the keyboard announcements on the Pipeline with a screen reader on each operating system.
 - Turn off the Wi-Fi and check that the app still runs (R23). The e2e guard already fails any request to another host.
 

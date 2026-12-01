@@ -480,7 +480,7 @@ The brand gives the page and panel colours and Sea Mist as the ink. The other da
 | Marigold ink | `#8A5D00` | `#FFC145` | Marigold text | 13.0:1 |
 | Coral ink | `#A34A24` | `#F78C6B` | Coral text | 8.9:1 |
 | Cerulean ink | `#0E7090` | `#5BC0E3` | Cerulean text and links in a colour | 10.1:1 |
-| Late text | `#B3173F` | `#FF8FA8` | Late label text | 7.6:1 on Late tint |
+| Late text | `#B3173F` | `#FF8FA8` | Late label text, field and form errors, failure messages, the invalid-field ring | 7.6:1 on Late tint |
 | Late tint | `#FBE3EA` | `#3D0F1C` | Late label background | |
 | Mist tint | `#E6EEF0` | `#12333E` | Row hover, filter tab hover, quiet fills | Ink 9.2:1, Ink 2 5.2:1 |
 | Strong fill | `#073B4C` | `#CDD8DB` | Current sidebar link, chosen filter tab, skip link, chart tooltip | Its text, 12:1 light (white), 8.3:1 dark (Midnight) |

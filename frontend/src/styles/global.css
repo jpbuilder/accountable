@@ -1,5 +1,6 @@
 /* Global styles and the shared component classes (spec 4.7, 4.8, option D).
-   Panels are white and rounded with no outline, border or shadow. No gradients. */
+   Panels are rounded with no outline, border or shadow. No gradients. Every colour is a token
+   from tokens.css, so dark mode (R25) needs nothing here. */
 
 *,
 *::before,
@@ -77,8 +78,8 @@ ol {
   left: 16px;
   top: -60px;
   z-index: 10;
-  background: var(--midnight);
-  color: var(--white);
+  background: var(--strong);
+  color: var(--on-strong);
   padding: 10px 16px;
   border-radius: var(--radius-pill);
   font-weight: 600;
@@ -136,9 +137,58 @@ ol {
 }
 
 .nav a[aria-current='page'] {
-  background: var(--midnight);
-  color: var(--white);
+  background: var(--strong);
+  color: var(--on-strong);
   font-weight: 600;
+}
+
+/* The Dark mode switch (R25, spec 4.8): at the foot of the sidebar. The track and knob look the
+   same in both modes, and the words "Dark mode" are always shown. */
+.theme-switch {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-switch:hover {
+  background: var(--mist-tint);
+}
+
+.theme-track {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--sea-mist);
+  transition: background-color 0.15s;
+}
+
+.theme-knob {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--midnight);
+  transition: transform 0.15s;
+}
+
+.theme-switch[aria-checked='true'] .theme-track {
+  background: var(--sea-green);
+}
+
+.theme-switch[aria-checked='true'] .theme-knob {
+  transform: translateX(16px);
 }
 
 main.content {
@@ -337,7 +387,7 @@ main.content {
 }
 
 .btn-primary:hover {
-  background: #05c793;
+  background: var(--btn-primary-hover);
 }
 
 .btn-secondary {
@@ -346,7 +396,7 @@ main.content {
 }
 
 .btn-secondary:hover {
-  background: #bfcdd1;
+  background: var(--btn-secondary-hover);
 }
 
 .btn-danger {
@@ -355,7 +405,7 @@ main.content {
 }
 
 .btn-danger:hover {
-  background: #9c1336;
+  background: var(--btn-danger-hover);
 }
 
 .btn-small {
@@ -431,8 +481,8 @@ main.content {
 }
 
 .filter-tabs button[aria-pressed='true'] {
-  background: var(--midnight);
-  color: var(--white);
+  background: var(--strong);
+  color: var(--on-strong);
   font-weight: 600;
 }
 
@@ -588,7 +638,7 @@ th[aria-sort='descending'] .sort-button {
   color: var(--white);
 }
 .pill-won {
-  background: var(--midnight);
+  background: var(--stage-won);
   color: var(--white);
 }
 .pill-lost {
@@ -610,8 +660,8 @@ th[aria-sort='descending'] .sort-button {
 }
 
 .pill-late {
-  background: var(--raspberry-tint);
-  color: var(--raspberry-dark);
+  background: var(--late-tint);
+  color: var(--alert-text);
 }
 
 .pill-late::before {
@@ -623,8 +673,8 @@ th[aria-sort='descending'] .sort-button {
 }
 
 .pill-over {
-  background: var(--raspberry-tint);
-  color: var(--raspberry-dark);
+  background: var(--late-tint);
+  color: var(--alert-text);
 }
 
 .pill-soon {
@@ -852,7 +902,7 @@ th[aria-sort='descending'] .sort-button {
 input[type='checkbox'] {
   width: 18px;
   height: 18px;
-  accent-color: var(--cerulean-dark);
+  accent-color: var(--cerulean-ink);
   margin: 0;
 }
 
@@ -932,7 +982,7 @@ input[type='checkbox'] {
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--sea-mist);
-  color: var(--ink);
+  color: var(--midnight);
   font-size: 13px;
   font-weight: 600;
   padding: 8px 12px;
@@ -941,7 +991,7 @@ input[type='checkbox'] {
 }
 
 .add-in-lane:hover {
-  background: #bfcdd1;
+  background: var(--btn-secondary-hover);
 }
 
 .lane-cards {
@@ -1044,7 +1094,7 @@ input[type='checkbox'] {
   gap: 7px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--raspberry-dark);
+  color: var(--alert-text);
   margin-top: 8px;
 }
 
@@ -1082,8 +1132,8 @@ input[type='checkbox'] {
 }
 
 .notice {
-  background: var(--raspberry-tint);
-  color: var(--raspberry-dark);
+  background: var(--late-tint);
+  color: var(--alert-text);
   font-weight: 600;
   border-radius: 12px;
   padding: 12px 16px;
@@ -1107,7 +1157,7 @@ dialog.dialog {
 }
 
 dialog.dialog::backdrop {
-  background: rgba(7, 59, 76, 0.45);
+  background: var(--backdrop);
 }
 
 .dialog-body {
@@ -1178,11 +1228,11 @@ dialog.dialog::backdrop {
 }
 
 .field [aria-invalid='true'] {
-  box-shadow: inset 0 0 0 2px var(--raspberry-dark);
+  box-shadow: inset 0 0 0 2px var(--alert-text);
 }
 
 .field-error {
-  color: var(--raspberry-dark);
+  color: var(--alert-text);
   font-size: 13px;
   font-weight: 600;
 }
@@ -1211,12 +1261,12 @@ dialog.dialog::backdrop {
 }
 
 .radio-row input {
-  accent-color: var(--cerulean-dark);
+  accent-color: var(--cerulean-ink);
   margin: 0;
 }
 
 .form-error {
-  color: var(--raspberry-dark);
+  color: var(--alert-text);
   font-weight: 600;
   margin-top: 14px;
 }

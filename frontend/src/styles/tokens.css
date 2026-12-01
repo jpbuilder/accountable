@@ -1,6 +1,12 @@
-/* Colour tokens, light mode (spec 4.8). The brand skill gives the first set; the darker and ink
-   variants are there so small text passes contrast checks. */
+/* Colour tokens (spec 4.8). Every colour in the app is here; no other file holds a colour value.
+   Light mode is :root alone. Dark mode (R25) sets data-theme="dark" on <html>, and the second
+   block gives the same tokens their dark values (decision 23). */
+
+/* Light mode. The brand skill gives the first set; the darker and ink variants are there so small
+   text passes contrast checks. */
 :root {
+  color-scheme: light;
+
   --page: #f0f4f5;
   --panel: #ffffff;
   --midnight: #073b4c;
@@ -14,19 +20,32 @@
   --coral-ink: #a34a24;
   --cerulean: #118ab2;
   --cerulean-dark: #0e7090;
+  --cerulean-ink: #0e7090;
   --raspberry: #ef476f;
   --raspberry-dark: #b3173f;
-  --raspberry-tint: #fbe3ea;
   --sea-mist: #cdd8db;
   --mist-tint: #e6eef0;
   --white: #ffffff;
+
+  /* Roles that change with the mode. */
+  --alert-text: #b3173f; /* the Late label, field and form errors, failure messages */
+  --late-tint: #fbe3ea;
+  --strong: #073b4c; /* current sidebar link, chosen filter tab, skip link, chart tooltip */
+  --on-strong: #ffffff;
+  --gridline: #cdd8db;
+  --backdrop: rgba(7, 59, 76, 0.45);
+
+  /* Button hover shades: the same in both modes. */
+  --btn-primary-hover: #05c793;
+  --btn-secondary-hover: #bfcdd1;
+  --btn-danger-hover: #9c1336;
 
   /* Stage colours: the same wherever a stage appears (decision 8). */
   --stage-new: var(--sea-green);
   --stage-qualified: var(--marigold);
   --stage-proposal: var(--coral);
   --stage-negotiation: var(--cerulean);
-  --stage-won: var(--midnight);
+  --stage-won: #073b4c;
   --stage-lost: var(--sea-mist);
 
   --radius-panel: 16px;
@@ -37,4 +56,30 @@
   --font-sans: 'Instrument Sans', system-ui, sans-serif;
   --font-serif: 'Instrument Serif', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* Dark mode (R25). The brand gives the page, the black panels and Sea Mist as the ink; the other
+   values pass the same contrast checks as light mode. The ratios are in spec 4.8. Tokens not
+   named here keep their light values. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #04232e;
+  --panel: #000000;
+  --ink: #cdd8db;
+  --ink-2: #8fa6ad;
+  --sea-green-ink: #06d6a0;
+  --marigold-ink: #ffc145;
+  --coral-ink: #f78c6b;
+  --cerulean-ink: #5bc0e3;
+  --mist-tint: #12333e;
+
+  --alert-text: #ff8fa8;
+  --late-tint: #3d0f1c;
+  --strong: #cdd8db;
+  --on-strong: #073b4c;
+  --gridline: #24444f;
+  --backdrop: rgba(0, 0, 0, 0.7);
+
+  --stage-won: #2c7d96;
 }
