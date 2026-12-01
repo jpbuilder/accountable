@@ -263,6 +263,22 @@ describe('SearchBox', () => {
     expect(box).toHaveValue('bob');
   });
 
+  it('passes the text on at once when it loses focus, and not again after the pause', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <>
+        <SearchBox label="Search" value="" onChange={onChange} />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'pri');
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('pri');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it('does not search again when the text matches the current search', async () => {
     const onChange = vi.fn();
     render(<SearchBox label="Search" value="ada" onChange={onChange} />);
@@ -291,6 +307,15 @@ describe('FilterTabs and useListState (R7)', () => {
         </button>
         <button type="button" onClick={() => list.setQ('')}>
           Clear search
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            list.setQ('');
+            list.toggleSort('status');
+          }}
+        >
+          Clear search and sort by status
         </button>
         <output data-testid="search">{location.search}</output>
         <output data-testid="state">{`${list.q}|${list.filter}|${list.order}`}</output>
@@ -322,6 +347,18 @@ describe('FilterTabs and useListState (R7)', () => {
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByTestId('search')).toBeEmptyDOMElement();
     expect(screen.getByTestId('state')).toHaveTextContent('|all|asc');
+  });
+
+  it('keeps both of two changes made before the page draws again', async () => {
+    // Leaving the search box for a column heading clears the search and sorts in one go.
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/contacts?q=tern']}>
+        <Lists />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Clear search and sort by status' }));
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?sort=status&order=asc$/);
   });
 
   it('reads the settings from the address', () => {

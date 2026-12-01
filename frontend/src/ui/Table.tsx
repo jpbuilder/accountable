@@ -220,12 +220,20 @@ export function SearchBox({
   // Only the typed text starts a search, so value and onChange are read through effect events.
   const isCurrent = useEffectEvent((typed: string) => typed === value);
   const passOn = useEffectEvent((typed: string) => onChange(typed));
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     if (isCurrent(text)) return;
-    const timer = setTimeout(() => passOn(text), 150);
-    return () => clearTimeout(timer);
+    timer.current = setTimeout(() => passOn(text), 150);
+    return () => clearTimeout(timer.current);
   }, [text]);
+
+  // Leaving the box (say, to click a result) passes the text on at once. Otherwise the pending
+  // search could land after the click had opened a record, and take the page back to the list.
+  function passOnNow() {
+    clearTimeout(timer.current);
+    if (text !== value) onChange(text);
+  }
 
   useEffect(() => {
     if (document.activeElement !== inputRef.current) setText(value);
@@ -243,6 +251,7 @@ export function SearchBox({
         placeholder={label}
         value={text}
         onChange={(event) => setText(event.target.value)}
+        onBlur={passOnNow}
         autoComplete="off"
       />
     </div>
@@ -304,18 +313,22 @@ export function useListState(defaults: {
   const order = (params.get('order') as Order | null) ?? defaults.order ?? 'asc';
   const filter = params.get('filter') ?? defaults.filter ?? 'all';
 
+  // React Router hands each update the address of the last render, so two updates before the next
+  // render (leaving the search box for a column heading, say) would undo each other. Each update
+  // builds on the one before until the page draws again.
+  const unrendered = useRef<URLSearchParams | null>(null);
+  useEffect(() => {
+    unrendered.current = null;
+  }, [params]);
+
   function update(changes: Record<string, string>) {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value);
-          else next.delete(key);
-        }
-        return next;
-      },
-      { replace: true },
-    );
+    const next = new URLSearchParams(unrendered.current ?? params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    unrendered.current = next;
+    setParams(next, { replace: true });
   }
 
   return {
