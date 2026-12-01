@@ -449,7 +449,7 @@ These are tokens on `:root`, in `frontend/src/styles/tokens.css`. Dark mode give
 | Cerulean | `#118AB2` | Negotiation chart fills and bars. No text on it. | Not for text |
 | Cerulean dark | `#0E7090` | Negotiation stage label and buttons | White, 5.6:1 |
 | Raspberry | `#EF476F` | Late dot and alert shapes. No text on it. | Not for text |
-| Raspberry dark | `#B3173F` | Delete button fill. Late label text. | White, 6.7:1 |
+| Raspberry dark | `#B3173F` | Delete button fill. The Late text token has the same value in light mode. | White, 6.7:1 |
 | Sea Mist | `#CDD8DB` | Lost stage, secondary buttons | Midnight, 8.3:1 |
 
 Ink variants for text on white panels, where the brand's Sea Green, Marigold or Coral would otherwise be used for text:
@@ -479,7 +479,7 @@ The brand gives the page and panel colours and Sea Mist as the ink. The other da
 | Sea Green ink | `#05805F` | `#06D6A0` | Sea Green text | 11.1:1 |
 | Marigold ink | `#8A5D00` | `#FFC145` | Marigold text | 13.0:1 |
 | Coral ink | `#A34A24` | `#F78C6B` | Coral text | 8.9:1 |
-| Cerulean ink | `#0E7090` | `#5BC0E3` | Cerulean text and links in a colour | 10.1:1 |
+| Cerulean ink | `#0E7090` | `#5BC0E3` | Checkboxes and radio buttons. In light mode it is Cerulean dark | 10.1:1 |
 | Late text | `#B3173F` | `#FF8FA8` | Late label text, field and form errors, failure messages, the invalid-field ring | 7.6:1 on Late tint |
 | Late tint | `#FBE3EA` | `#3D0F1C` | Late label background | |
 | Mist tint | `#E6EEF0` | `#12333E` | Row hover, filter tab hover, quiet fills | Ink 9.2:1, Ink 2 5.2:1 |

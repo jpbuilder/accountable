@@ -20,6 +20,7 @@ The backend, the API and the database do not change. No new dependencies are add
 | `e2e/tests/theme.spec.ts` (new) | The theme journey in spec 4.13, and the check that light mode is unchanged. |
 | `e2e/tests/accessibility.spec.ts` | Runs the same page and dialog scans again in dark mode. |
 | `e2e/tests/screenshots.spec.ts` (new) | Saves `dashboard-light.png`, `dashboard-dark.png`, `pipeline-light.png` and `pipeline-dark.png` at 1280 px to `docs/changes/dark-mode/`. It runs only when `SAVE_SCREENSHOTS=1` is set (see Risks), so `npm run check` does not rewrite them. |
+| `frontend/src/ui/Table.tsx` (added during the build) | Not dark mode: a fix for two flaky end-to-end failures the new tests showed. The search box passes its text on when it loses focus, and `useListState` builds each address update on the one before. Tests in `Table.test.tsx`; described in spec 4.9. |
 | `docs/STATUS.md` | A dark-mode entry under "Done so far", with the test counts and the run of `npm run check`. |
 
 ## 2. Order of work

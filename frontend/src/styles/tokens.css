@@ -20,7 +20,9 @@
   --coral-ink: #a34a24;
   --cerulean: #118ab2;
   --cerulean-dark: #0e7090;
-  --cerulean-ink: #0e7090;
+  /* Cerulean on panels (checkboxes and radio buttons): Cerulean dark in light mode, lighter in
+     dark mode, where Cerulean dark keeps its own value as a fill. */
+  --cerulean-ink: var(--cerulean-dark);
   --raspberry: #ef476f;
   --raspberry-dark: #b3173f;
   --sea-mist: #cdd8db;
@@ -45,7 +47,7 @@
   --stage-qualified: var(--marigold);
   --stage-proposal: var(--coral);
   --stage-negotiation: var(--cerulean);
-  --stage-won: #073b4c;
+  --stage-won: var(--midnight);
   --stage-lost: var(--sea-mist);
 
   --radius-panel: 16px;
