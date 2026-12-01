@@ -551,7 +551,8 @@ Routes:
 Data handling:
 
 - Each read is a TanStack Query call to `/api`. The search, filter and sort settings are part of the query key and the address, so each table keeps its own state.
-- The search box keeps its own text and updates the address 150 ms after the last key. Without this, fast typing lost letters.
+- The search box keeps its own text and updates the address 150 ms after the last key. Without this, fast typing lost letters. When the box loses focus, it updates the address at once instead, so a search still waiting cannot land after a click has opened a record and send the page back to the list.
+- Changes to a table's settings build on each other until the page draws again. Leaving the search box for a column heading clears the search and sorts in one go, and the address keeps both.
 - After a write, the app refreshes every query that the write could change: lists, detail pages, the pipeline, the dashboard and the timelines. With at most 1,000 contacts, a full refresh is fast enough.
 - After a delete, the deleted record's own detail and timeline queries are marked stale but not fetched (`refreshAfterDelete` in `api.ts`), so the way back to the list asks the server for nothing that has gone. A later visit to the address asks again and shows "not found".
 - Contact and organization edits send only the fields that changed.
