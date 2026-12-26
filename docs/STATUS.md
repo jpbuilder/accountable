@@ -130,3 +130,6 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 - Retain and grow relationships.
 - Automate administrative work.
 - Provide visibility into business performance.
+- Make the experience visually rich, not purely textual.
+- Show each user a journey through the app's features.
+- Tempt the user to close actions: finish follow-ups and win deals.
