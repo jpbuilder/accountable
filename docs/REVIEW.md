@@ -8,8 +8,8 @@ Make a separate pass over every change for each of these:
 
 - **Bugs:** the code does what it's meant to, including when something goes wrong. Check that delayed work, such as a timer or a server reply, can't land after a newer action and undo it. This caused the pipeline's overlapping moves on the MVP and the list search sending the page back on dark mode.
 - **Security:** no secrets or personal data are exposed, and nobody can do what they shouldn't.
-- **Matches spec.md and plan.md:** the change does what `docs/spec.md` and its own `docs/changes/<branch name>/plan.md` say, with nothing missing and nothing extra.
-- **Described by spec.md:** flag any code that `docs/spec.md` doesn't describe.
+- **Matches the spec and plan.md:** the change does what the spec (`docs/spec.md` and the area files in `docs/specs/` that the change touches) and its own `docs/changes/<branch name>/plan.md` say, with nothing missing and nothing extra.
+- **Described by the spec:** flag any code that neither `docs/spec.md` nor an area file in `docs/specs/` describes, and any area file the change affects but leaves out of date. Use the index in `docs/spec.md` to find the right file.
 - **Follows STANDARDS.md:** the change follows the coding standards in `docs/STANDARDS.md`.
 
 ## Important

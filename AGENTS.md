@@ -4,7 +4,9 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-Read `docs/spec.md` first. It describes the whole product as it stands today.
+Read `docs/spec.md` first. It is a short summary of the whole product as it stands today, with an index of the area files in `docs/specs/`, which hold the detail. Then read only the area files the current change touches.
+
+Keep the spec up to date in the same change: update every area file the change affects, and `docs/spec.md` too when the summary or the index changes.
 
 - `docs/STANDARDS.md`: how code is written in this repo. Follow it in every change
 - `docs/TECH_STACK.md`: the stack
@@ -14,7 +16,7 @@ Read `docs/spec.md` first. It describes the whole product as it stands today.
 
 Each change has its own folder, `docs/changes/<branch name>/`, named after its git branch, with its `intent.md` and `plan.md`. Read only the folder for the current branch (`git branch --show-current`). The other folders are records of past changes, such as `docs/changes/mvp/` for the first build. Don't read them unless asked.
 
-Update `docs/STATUS.md` when you finish a piece of work. If the work changes code that the change's `plan.md` doesn't list, such as a fix found while testing, also update `docs/spec.md` and add the file to the plan's table in the same piece of work. On both the MVP and dark mode, a fix recorded only in STATUS.md became a review finding.
+Update `docs/STATUS.md` when you finish a piece of work. If the work changes code that the change's `plan.md` doesn't list, such as a fix found while testing, also update the spec's area file (`docs/specs/`) and add the file to the plan's table in the same piece of work. On both the MVP and dark mode, a fix recorded only in STATUS.md became a review finding.
 
 ## Tests
 
