@@ -124,6 +124,6 @@ The team's app, once on this computer with `npm start` and once at the onrender.
 - [ ] Sign in, open each section, then add, change and delete one of each kind of record. Each shows your name.
 - [ ] Save a deal worth $100,000,000, then delete it.
 - [ ] Move a card, reload, and check that it stayed.
-- [ ] Search from the top bar in the wrong case.
+- [ ] Search from the top bar in the wrong case, and for an accented name, such as "élan" for "Élan".
 - [ ] Open a record's address in a new tab. It opens that record.
 - [ ] In Supabase, sign-up is off, and the project's data API is off.

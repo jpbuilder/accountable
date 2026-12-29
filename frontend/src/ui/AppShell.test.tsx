@@ -2,31 +2,23 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { renderWithProviders } from '../test/render';
 import { AppShell, MissingRecord, Page, Status, parseRecordId } from './AppShell';
 
 function renderShell() {
-  render(
-    <MemoryRouter initialEntries={['/contacts']}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/contacts" element={<p>Contacts page</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+  renderWithProviders(
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/contacts" element={<p>Contacts page</p>} />
+      </Route>
+    </Routes>,
+    { route: '/contacts' },
   );
 }
 
 describe('AppShell (spec 4.7)', () => {
   it('has a skip link, the five sections and the page in main', () => {
-    render(
-      <MemoryRouter initialEntries={['/contacts']}>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route path="/contacts" element={<p>Contacts page</p>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderShell();
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
       'href',
       '#main',
@@ -46,6 +38,13 @@ describe('AppShell (spec 4.7)', () => {
       'page',
     );
     expect(within(screen.getByRole('main')).getByText('Contacts page')).toBeInTheDocument();
+  });
+
+  it('has the top bar before the page, outside main', () => {
+    renderShell();
+    const bar = screen.getByRole('banner');
+    expect(within(bar).getByRole('combobox', { name: 'Search Accountable' })).toBeInTheDocument();
+    expect(bar.nextElementSibling).toBe(screen.getByRole('main'));
   });
 });
 

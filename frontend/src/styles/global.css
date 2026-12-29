@@ -1,6 +1,7 @@
 /* Global styles and the shared component classes (spec 4.7, 4.8, option D).
-   Panels are rounded with no outline, border or shadow. No gradients. Every colour is a token
-   from tokens.css, so dark mode (R25) needs nothing here. */
+   Panels are rounded with no outline, border or shadow, except the soft shadow under a floating
+   panel (decision 32). No gradients. Every colour is a token from tokens.css, so dark mode (R25)
+   needs nothing here. */
 
 *,
 *::before,
@@ -230,8 +231,95 @@ ol {
   margin-top: 6px;
 }
 
+.main-column {
+  min-width: 0;
+}
+
+/* The top bar (spec 4.7), on the page background, in line with the sidebar's top and the page. */
+.top-bar {
+  display: flex;
+  align-items: center;
+  padding: 16px 40px 0 14px;
+}
+
+/* A panel that opens over the page, above the Pipeline's cards. */
+.floating {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  background: var(--floating);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--floating-shadow);
+}
+
+.search-all {
+  width: 440px;
+}
+
+.search-results {
+  left: 0;
+  right: 0;
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  /* Room for a group's heading or its last line when the arrow keys scroll to a result. */
+  scroll-padding: 40px 0;
+  padding: 10px;
+}
+
+.result-group {
+  padding: 8px 12px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.result {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.result .t {
+  font-weight: 600;
+}
+
+.result .o {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-left: 6px;
+}
+
+.result[aria-selected='true'],
+.result[aria-selected='true'] .o {
+  color: var(--on-strong);
+}
+
+.result[aria-selected='true'] {
+  background: var(--strong);
+}
+
+.result-more {
+  padding: 4px 12px 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.result-status {
+  padding: 8px 12px;
+}
+
+.result-status:empty {
+  padding: 0;
+}
+
 main.content {
-  padding: 30px 40px 56px 14px;
+  padding: 24px 40px 56px 14px;
   min-width: 0;
 }
 
@@ -496,6 +584,10 @@ main.content {
   background: var(--panel);
   border-radius: var(--radius-pill);
   padding: 10px 16px;
+}
+
+.search-all input {
+  width: 100%;
 }
 
 .filter-tabs {

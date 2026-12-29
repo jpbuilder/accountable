@@ -30,13 +30,15 @@ Each result has the record's id and name. A contact or a deal also has its organ
 ## 4.9 Frontend: search
 
 - The box is a combobox, and the results are its list box. The arrow keys move the highlight through every group, Enter opens the highlighted result, and Escape closes the results and keeps the text. A screen reader hears how many results there are.
-- It asks the server 150 ms after the last key. Each answer is kept with the text it answers, so a slow answer never replaces a newer one. Opening a result or signing out drops any search still waiting.
+- Nothing is highlighted until an arrow key or the mouse moves, so Enter doesn't open a result by surprise. The arrow keys go round at both ends. Focus stays in the box after a result opens.
+- Leaving the box closes the results and keeps the text. Clicking the box or pressing an arrow key opens them again. After a failed search, Enter tries again.
+- It asks the server 150 ms after the last key. Each answer is kept with the text it answers, so a slow answer never replaces a newer one. Until a new answer comes, the last results stay on screen. Opening a result or signing out drops any search still waiting.
 - The text isn't part of the page's address, and doesn't change the search box above a table.
 
 ## 4.10 Backend: matching text
 
 - `crm/search.py` runs one query for each kind of record. `%` and `_` in the text are matched as they are typed.
-- Search gives the same matches on SQLite and Postgres. SQLite's own `lower()` changes only A to Z, so `db.py` gives each SQLite connection one that handles every letter. The search boxes above the tables use it too.
+- Search gives the same matches on SQLite and Postgres. SQLite's own `lower()` changes only A to Z, so `db.py` gives each SQLite connection one that handles every letter. The search boxes above the tables use it too. It changes one letter at a time, as Postgres does, so part of a Greek word still matches the whole.
 
 ## 5. Design decisions
 

@@ -28,6 +28,7 @@ from app.crm.schemas import (
     OrganizationCreate,
     OrganizationUpdate,
 )
+from app.crm.search import search
 from app.crm.tables import deals
 from app.db import make_postgres_engine, write_transaction
 from tests.conftest import FIXED_TODAY
@@ -64,6 +65,8 @@ class RecordingEngine:
     @contextmanager
     def begin(self):
         yield self.conn
+
+    connect = begin
 
 
 @pytest.fixture
@@ -219,6 +222,26 @@ def test_a_column_is_renumbered_in_one_update(postgres):
 def test_an_empty_column_needs_no_update(postgres):
     records.renumber_column(postgres.conn, [])
     assert postgres.conn.statements == []
+
+
+# Search
+
+
+def test_a_search_is_one_query_for_each_kind_with_the_text_as_a_value(postgres):
+    search(postgres, "50%_/É")
+    assert len(postgres.conn.statements) == 3
+    for table, statement, values in zip(
+        ("organizations", "contacts", "deals"),
+        postgres.conn.statements,
+        postgres.conn.values,
+        strict=True,
+    ):
+        # ILIKE, because Postgres's LIKE minds the case.
+        assert f"WHERE ({table}.name ILIKE '%%' || " in statement
+        assert statement.count("ESCAPE '/'") == 2
+        assert "LIMIT" in statement
+        assert "É" not in statement
+        assert [v for v in values.values() if isinstance(v, str)] == ["50/%/_//É"] * 2
 
 
 # Text. Postgres can't hold a null character and SQLite can, so both refuse it.

@@ -359,6 +359,30 @@ class Pipeline(BaseModel):
     open_totals: Totals
 
 
+# Search
+
+
+class RecordMatch(Link):
+    # Tells two contacts or deals of the same name apart.
+    organization_name: str | None
+
+
+class OrganizationMatches(BaseModel):
+    results: list[Link]
+    more: bool
+
+
+class RecordMatches(BaseModel):
+    results: list[RecordMatch]
+    more: bool
+
+
+class SearchResults(BaseModel):
+    organizations: OrganizationMatches
+    contacts: RecordMatches
+    deals: RecordMatches
+
+
 # Dashboard
 
 

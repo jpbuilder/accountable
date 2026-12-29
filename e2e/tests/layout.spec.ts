@@ -80,6 +80,59 @@ test.describe('beside a scrollbar', () => {
   });
 });
 
+// 1265 px is what a 1280 px window leaves beside a scrollbar, as above.
+for (const width of [1280, 1265]) {
+  test(`the open search results sit over the Pipeline at ${width} px, and its columns still fit`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/pipeline');
+    await expect(page.locator('li.card').first()).toBeVisible();
+    await page.getByRole('combobox', { name: 'Search Accountable' }).fill('a');
+    // Three groups with more to show make the panel as tall as it gets.
+    const results = page.getByRole('listbox', { name: 'Search results' });
+    await expect(results.getByRole('option')).toHaveCount(15);
+
+    const { panel, cardsUnder, covered, scrollWidth, clientWidth } = await results.evaluate((list) => {
+      const floating = list.parentElement!;
+      const box = floating.getBoundingClientRect();
+      const under = [...document.querySelectorAll('li.card')].filter((card) => {
+        const other = card.getBoundingClientRect();
+        return other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
+      });
+      // What the mouse would meet, all over the panel. Its rounded corners are left out.
+      const notPanel: string[] = [];
+      for (let x = box.left + 20; x < box.right - 20; x += 20) {
+        for (let y = box.top + 20; y < box.bottom - 20; y += 20) {
+          const top = document.elementFromPoint(x, y);
+          if (!top || !floating.contains(top)) notPanel.push(`${x},${y}: ${top?.className ?? 'nothing'}`);
+        }
+      }
+      return {
+        panel: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
+        cardsUnder: under.length,
+        covered: notPanel,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      };
+    });
+    expect(panel.left).toBeGreaterThanOrEqual(0);
+    expect(panel.top).toBeGreaterThanOrEqual(0);
+    expect(panel.right).toBeLessThanOrEqual(width);
+    expect(panel.bottom).toBeLessThanOrEqual(800);
+    expect(cardsUnder, 'cards under the panel').toBeGreaterThan(0);
+    expect(covered, 'places where something is in front of the panel').toEqual([]);
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+
+    const lanes = page.locator('section.lane');
+    await expect(lanes).toHaveCount(6);
+    for (const lane of await lanes.all()) {
+      const box = (await lane.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.width).toBeGreaterThan(130);
+    }
+  });
+}
+
 test('a page opens at its top, and Back returns to the place left', async ({ page }) => {
   const sections = page.getByRole('navigation', { name: 'Sections' });
   // Contacts is opened once before: a page seen for the first time is short while it loads, which

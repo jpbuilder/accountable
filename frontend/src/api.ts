@@ -153,6 +153,25 @@ export interface DashboardData {
   recent: TimelineEntry[];
 }
 
+export interface SearchResult {
+  id: number;
+  name: string;
+  /** On contacts and deals, to tell two of the same name apart. */
+  organization_name?: string | null;
+}
+
+/** Up to five results of one kind. `more` is true when others match too. */
+export interface SearchGroup {
+  results: SearchResult[];
+  more: boolean;
+}
+
+export interface SearchResults {
+  organizations: SearchGroup;
+  contacts: SearchGroup;
+  deals: SearchGroup;
+}
+
 export interface OrganizationImpact {
   contacts: number;
   deals: number;
@@ -259,6 +278,8 @@ export interface ListParams {
 export const api = {
   me: () => request<Me>('GET', '/me'),
 
+  search: (q: string) => request<SearchResults>('GET', `/search${query({ q })}`),
+
   organizations: (params: ListParams = {}) =>
     request<Organization[]>('GET', `/organizations${query({ ...params })}`),
   organization: (id: number) => request<OrganizationDetail>('GET', `/organizations/${id}`),
@@ -304,6 +325,7 @@ export const api = {
 /** Query keys. Search, filter and sort settings are part of each list's key (4.9). */
 export const keys = {
   me: ['me'] as const,
+  search: (round: number, q: string) => ['search', round, q] as const,
   organizations: (params: ListParams) => ['organizations', 'list', params] as const,
   organization: (id: number) => ['organizations', 'detail', id] as const,
   contacts: (params: ListParams) => ['contacts', 'list', params] as const,

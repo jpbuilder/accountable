@@ -51,6 +51,23 @@ for (const mode of MODES) {
       await expect(page.getByRole('dialog', { name: 'Log activity' })).toBeVisible();
       expect(await scan(page)).toEqual([]);
     });
+
+    test('no serious or critical problems with the search results open', async ({ page }) => {
+      await page.goto('/pipeline');
+      await expect(page.locator('li.card').first()).toBeVisible();
+      const box = page.getByRole('combobox', { name: 'Search Accountable' });
+      await box.fill('a');
+      const results = page.getByRole('listbox', { name: 'Search results' });
+      // All three groups, with one result highlighted, so each colour in the panel is checked.
+      await expect(results.getByRole('group')).toHaveCount(3);
+      await box.press('ArrowDown');
+      await expect(results.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+      expect(await scan(page)).toEqual([]);
+
+      await box.fill('no such name');
+      await expect(page.getByRole('status').filter({ hasText: 'No matches.' })).toBeVisible();
+      expect(await scan(page)).toEqual([]);
+    });
   });
 }
 

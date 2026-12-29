@@ -9,8 +9,10 @@ beforeEach(async () => {
 
 afterEach(() => cleanup());
 
-// jsdom has no layout, so its scrollTo() only reports that it is missing.
+// jsdom has no layout, so its scrollTo() only reports that it is missing, and it has no
+// scrollIntoView().
 window.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};
 
 // jsdom has no showModal() or close() on <dialog>. These stand-ins open and close it, and fire
 // the close event as a browser does.

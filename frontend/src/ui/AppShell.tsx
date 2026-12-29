@@ -1,9 +1,10 @@
 // The frame of every page (spec 4.7): the sidebar with the wordmark, the five sections and the Dark
-// mode switch (R25), and the main area. Page gives each page its one main heading and its browser tab title (R2).
+// mode switch (R25), the top bar, and the main area. Page gives each page its one main heading and its browser tab title (R2).
 
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { setTheme, useTheme } from '../theme';
+import { TopBar } from './TopBar';
 
 const SECTIONS = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -37,9 +38,12 @@ export function AppShell() {
           </nav>
           <ThemeSwitch />
         </aside>
-        <main id="main" className="content" tabIndex={-1}>
-          <Outlet />
-        </main>
+        <div className="main-column">
+          <TopBar />
+          <main id="main" className="content" tabIndex={-1}>
+            <Outlet />
+          </main>
+        </div>
       </div>
     </>
   );

@@ -1,11 +1,13 @@
 """The engines, the migrations and the write transaction.
 
-Development uses one SQLite file, and the built app uses the team's Postgres. The file's path is ACCOUNTABLE_DB_PATH when it is set, otherwise data/accountable.db at the repo root.
+Development uses one SQLite file, and the built app uses the team's Postgres. The file's path is
+ACCOUNTABLE_DB_PATH when it is set, otherwise data/accountable.db at the repo root.
 """
 
 from __future__ import annotations
 
 import os
+import sqlite3
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -20,6 +22,7 @@ from sqlalchemy import (
     MetaData,
     NullPool,
     create_engine,
+    event,
     func,
     inspect,
     make_url,
@@ -55,7 +58,22 @@ def make_engine(path: Path | None = None) -> Engine:
     # default. The domain modules check links and clean up on delete in code (spec 4.3, 4.10).
     # URL.create keeps characters such as ? and % in the path as part of the file name.
     url = URL.create("sqlite", database=str(path))
-    return create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
+    engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
+    event.listen(engine, "connect", _replace_lower)
+    return engine
+
+
+def _replace_lower(connection: sqlite3.Connection, _record: object) -> None:
+    """SQLite's own lower() changes only A to Z. Postgres's changes every letter (spec 4.10)."""
+    connection.create_function("lower", 1, _lower, deterministic=True)
+
+
+def _lower(value: str | None) -> str | None:
+    if value is None or value.isascii():
+        return value and value.lower()
+    # A letter at a time, as Postgres does. Python lowers the Greek Σ differently at the end of a
+    # word, so part of a word would not match the whole.
+    return "".join(letter.lower() for letter in value)
 
 
 def make_postgres_engine(url: str) -> Engine:

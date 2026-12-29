@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
 from app.auth import Person, closed_router, current_person
-from app.crm import activities, dashboard, pipeline, records, rules
+from app.crm import activities, dashboard, pipeline, records, rules, search
 from app.crm.records import FieldError, NotFound
 from app.crm.schemas import (
     MAX_ID,
@@ -37,6 +37,7 @@ from app.crm.schemas import (
     OrganizationUpdate,
     Pipeline,
     PipelineMove,
+    SearchResults,
     SearchText,
     StageName,
     StatusName,
@@ -262,6 +263,14 @@ def move_card(body: PipelineMove, engine: EngineDep, person: PersonDep, today: T
 @router.get("/dashboard", response_model=Dashboard)
 def get_dashboard(engine: EngineDep, today: TodayDep):
     return dashboard.get_dashboard(engine, today)
+
+
+# Search
+
+
+@router.get("/search", response_model=SearchResults)
+def search_names(engine: EngineDep, q: SearchText = ""):
+    return search.search(engine, q)
 
 
 # Errors (4.5): 404 with a detail; 422 with each problem and its field name.
