@@ -1,8 +1,8 @@
 // Routes, one table of paths (spec 4.9). Signed out, every address shows the sign-in screen (R26).
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { onSessionEnd, useAuth } from './auth';
 import { AppShell } from './ui/AppShell';
 import { ContactDetailPage, ContactsPage } from './pages/Contacts';
@@ -24,7 +24,17 @@ export const ROUTES = [
   { path: '/pipeline', element: <PipelinePage /> },
 ];
 
+/** Opens each page at its top. Back and Forward are left to the browser, which returns to the place left. */
+function useScrollToTop() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigation]);
+}
+
 export function App() {
+  useScrollToTop();
   const { status, notice } = useAuth();
   const queryClient = useQueryClient();
   // No record stays in the page's memory after signing out.

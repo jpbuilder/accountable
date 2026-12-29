@@ -20,7 +20,7 @@ Navigation, the page frame, floating panels, fonts, colours, tone, formats and a
 
 ## 4.7 Screens
 
-Every page has the same frame. A sidebar panel holds the Accountable wordmark (Instrument Serif) and the five links. The main area sits on the page background. The top bar runs across the main area, on the page background too: the search box at the left (R31) and the user menu's button at the right (R29). Under it, each page has its heading, then its tools (search, filter, Add button), then its content.
+Every page has the same frame. A sidebar panel holds the Accountable wordmark (Instrument Serif) and the five links. The main area sits on the page background. The top bar runs across the main area, on the page background too: the search box at the left (R31) and the user menu's button at the right (R29). Under it, each page has its heading, then its tools (search, filter, Add button), then its content. A page opens at its top. Back and Forward return to the place that was left. An email address too long for its space breaks after the @.
 
 **Not found**: an address that matches no page shows "Page not found" with a link to the Dashboard (R2). A record that does not exist shows a heading such as "Deal not found", the line "It may have been deleted." and a link back to its list. An address that cannot name a record, such as `/deals/abc`, shows the same without asking the server.
 

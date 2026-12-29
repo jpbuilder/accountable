@@ -23,6 +23,7 @@ import {
 import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
+import { Email } from '../ui/Email';
 import {
   changedFields,
   checkEmail,
@@ -72,7 +73,8 @@ const COLUMNS: Column<Contact>[] = [
     id: 'email',
     header: 'Email',
     sortKey: 'email',
-    cell: (row) => row.email || <span className="muted">None</span>,
+    cell: (row) =>
+      row.email ? <Email address={row.email} /> : <span className="muted">None</span>,
   },
   {
     id: 'phone',
@@ -248,7 +250,13 @@ export function ContactDetailPage() {
               <dt>Job title</dt>
               <dd>{contact.job_title || <span className="muted">None</span>}</dd>
               <dt>Email</dt>
-              <dd>{contact.email || <span className="muted">None</span>}</dd>
+              <dd>
+                {contact.email ? (
+                  <Email address={contact.email} />
+                ) : (
+                  <span className="muted">None</span>
+                )}
+              </dd>
               <dt>Phone</dt>
               <dd className={contact.phone ? 'num' : undefined}>
                 {contact.phone || <span className="muted">None</span>}

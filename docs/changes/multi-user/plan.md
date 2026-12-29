@@ -55,7 +55,7 @@ Signing in, the top bar, the search box, the user menu, the theme, and all the s
 | `frontend/index.html`, `frontend/src/theme.ts` | The System theme, also before the first paint. `useTheme()` still gives the mode on screen, light or dark, so the Dashboard's charts don't change. |
 | `frontend/src/auth.ts` (new) | Loads `/config.json`. Signs in and out, and gives the token. |
 | `frontend/src/api.ts` | The token on every request, one renewal after a 401, `useMe()`, the search call and the new fields. |
-| `frontend/src/main.tsx`, `App.tsx` | Show the sign-in screen or the app. Clear the stored data on signing out. |
+| `frontend/src/main.tsx`, `App.tsx` | Show the sign-in screen or the app. Clear the stored data on signing out. Open each page at its top (found by ui-check). |
 | `frontend/src/pages/SignIn.tsx` (new) | The sign-in screen. |
 | `frontend/src/ui/AppShell.tsx` | The top bar in, the Dark mode switch out. |
 | `frontend/src/ui/TopBar.tsx`, `SearchAll.tsx`, `UserMenu.tsx` (new) | The top bar, the search box and the user menu. |
@@ -73,6 +73,7 @@ Who added it, and the team's today, on the record pages.
 | `frontend/src/ui/AddedBy.tsx` and `AddedBy.test.tsx` (new) | "Added by … on …" and "Last changed by … on …". |
 | `frontend/src/ui/Timeline.tsx` | Who added each activity, and who last changed it. |
 | `frontend/src/pages/Organizations.tsx`, `Contacts.tsx`, `Deals.tsx` | `AddedBy` on the detail pages. |
+| `frontend/src/ui/Email.tsx` and `Email.test.tsx` (new), `pages/Contacts.tsx` | An email breaks after the @, so the Contacts table fits its panel (found by ui-check). |
 | `frontend/src/pages/Deals.tsx`, `Pipeline.tsx`, `frontend/src/format.ts` | `todayIso` takes the team's time zone. |
 | `frontend/src/format.test.ts`, `board.test.ts`, `ui/Timeline.test.tsx`, `ui/ActivityForm.test.tsx`, `pages/Organizations.test.tsx`, `Contacts.test.tsx`, `Deals.test.tsx`, `Pipeline.test.tsx`, `Dashboard.test.tsx` | The new fields in their sample records, and tests for the changes above. |
 
@@ -84,7 +85,7 @@ Who added it, and the team's today, on the record pages.
 | `e2e/fixtures.ts` | Every test starts signed in. The restart test's servers use the stand-in too. |
 | `e2e/dev-check.mjs` (new) | What `npm run dev:check` runs: the app, the stand-in and a scratch database, on ports of their own. |
 | `e2e/tests/sign-in.spec.ts`, `added-by.spec.ts`, `search.spec.ts`, `built-app.spec.ts` (new) | See Proof. |
-| `e2e/tests/theme.spec.ts`, `accessibility.spec.ts`, `screenshots.spec.ts`, `keyboard.spec.ts`, `layout.spec.ts`, `activities.spec.ts`, `persistence.spec.ts` | The user menu in place of the switch, the new screens, who added an activity, and the restart test signed in. |
+| `e2e/tests/theme.spec.ts`, `accessibility.spec.ts`, `screenshots.spec.ts`, `keyboard.spec.ts`, `layout.spec.ts`, `activities.spec.ts`, `persistence.spec.ts` | The user menu in place of the switch, the new screens, who added an activity, and the restart test signed in. The three faults ui-check found, in `layout.spec.ts`. |
 | `.claude/agents/ui-check.md`, `.claude/launch.json` | Use `npm run dev:check` and its invented person. Tools to type and fill in a form. Check the sign-in screen, the search and the user menu. |
 
 ### Part F: Documents
