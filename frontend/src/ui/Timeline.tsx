@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, refreshAll, type Activity, type TimelineEntry } from '../api';
 import { entryLabel, formatDate, formatDateTime } from '../format';
 import { ActivityForm } from './ActivityForm';
+import { AddedBy } from './AddedBy';
 import { Status } from './AppShell';
 import { ConfirmDialog, useConfirm } from './Dialog';
 
@@ -61,6 +62,7 @@ export function Timeline({ entries, self, onEdit, onDelete, onToggleDone }: Time
                   </label>
                 </div>
               )}
+              {activity && <AddedBy record={activity} dates={false} />}
             </div>
             {activity ? (
               <div className="entry-actions">

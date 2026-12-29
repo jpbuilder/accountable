@@ -8,39 +8,53 @@ from sqlalchemy import CursorResult, insert, inspect
 from sqlalchemy.exc import IntegrityError, StatementError
 
 from app.crm.tables import activities, contacts, deals, organizations
-from app.db import create_tables, inserted_id, make_engine
+from app.db import inserted_id, make_engine, migrate
+from tests.conftest import make_client
 
 NOW = "2026-11-23T09:00:00Z"
 
 
 @pytest.fixture
-def fresh_engine(tmp_path):
-    engine = make_engine(tmp_path / "schema.db")
-    create_tables(engine)
+def fresh_engine(migrated_copy):
+    engine = make_engine(migrated_copy)
     yield engine
     engine.dispose()
 
 
-def test_startup_creates_the_six_tables(fresh_engine):
-    names = set(inspect(fresh_engine).get_table_names())
+def _table_names(engine):
+    """Every table but the one Alembic keeps for itself, which test_migrations.py checks."""
+    return [name for name in inspect(engine).get_table_names() if name != "alembic_version"]
+
+
+def test_startup_creates_the_seven_tables(fresh_engine):
+    names = set(_table_names(fresh_engine))
     assert names == {
         "organizations",
         "contacts",
         "deals",
         "activities",
         "stage_changes",
+        "people",
         "app_state",
     }
 
 
 def test_creating_tables_twice_is_harmless(fresh_engine):
-    create_tables(fresh_engine)
-    assert len(inspect(fresh_engine).get_table_names()) == 6
+    migrate(fresh_engine)
+    assert len(_table_names(fresh_engine)) == 7
 
 
-def test_the_app_creates_tables_on_a_new_database(client, db_path):
+@pytest.fixture
+def client_on_a_new_file(db_path, today):
+    """The app with no file to start from, unlike the shared client, which gets a migrated one."""
+    assert not db_path.exists()
+    with make_client(today) as client:
+        yield client
+
+
+def test_the_app_creates_tables_on_a_new_database(client_on_a_new_file, db_path):
     assert db_path.exists()
-    names = set(inspect(client.app.state.engine).get_table_names())
+    names = set(inspect(client_on_a_new_file.app.state.engine).get_table_names())
     assert "deals" in names and "app_state" in names
 
 

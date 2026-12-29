@@ -10,6 +10,7 @@ import {
   keys,
   refreshAfterDelete,
   refreshAll,
+  useMe,
   type Deal,
   type DealImpact,
 } from '../api';
@@ -27,6 +28,7 @@ import {
   usualProbability,
   type Stage,
 } from '../format';
+import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
 import { checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
@@ -280,6 +282,7 @@ export function DealDetailPage() {
             <dt>Close date</dt>
             <dd className="num">{formatDate(deal.close_date)}</dd>
           </dl>
+          <AddedBy record={deal} />
         </section>
         <div className="c7">
           <TimelinePanel record={{ type: 'deal', id: deal.id }} />
@@ -322,6 +325,7 @@ interface DealValues {
   stage: Stage;
   value: string;
   probability: string;
+  /** Used once one is typed. Until then the form shows defaultCloseDate. */
   close_date: string;
   organization_id: string;
   contact_id: string;
@@ -330,11 +334,19 @@ interface DealValues {
 /**
  * The close date the form shows until one is typed, which is what the save gives: today for Won
  * or Lost (R14), otherwise the deal's own date, or 30 days from today for a new deal (decision 15).
+ * Today is the team's (R30). Until its time zone has loaded, a date that depends on today is blank.
  */
-export function defaultCloseDate(stage: Stage, deal: Deal | null): string {
+export function defaultCloseDate(
+  stage: Stage,
+  deal: Deal | null,
+  timezone: string | undefined,
+): string {
   if (deal && stage === deal.stage) return deal.close_date;
-  if (stage === 'won' || stage === 'lost') return todayIso();
-  return deal ? deal.close_date : addDays(todayIso(), 30);
+  const closing = stage === 'won' || stage === 'lost';
+  if (deal && !closing) return deal.close_date;
+  if (!timezone) return '';
+  const today = todayIso(timezone);
+  return closing ? today : addDays(today, 30);
 }
 
 function initialValues(deal: Deal | null, fixedStage?: Stage): DealValues {
@@ -355,7 +367,7 @@ function initialValues(deal: Deal | null, fixedStage?: Stage): DealValues {
     stage,
     value: '',
     probability: String(usualProbability(stage)),
-    close_date: defaultCloseDate(stage, null),
+    close_date: '',
     organization_id: '',
     contact_id: '',
   };
@@ -471,8 +483,13 @@ function DealFields({
   const [values, setValues] = useState<DealValues>(initial);
   // A probability typed by hand is sent; otherwise the server applies the stage's usual one (R13).
   const [probabilityTouched, setProbabilityTouched] = useState(false);
-  // Likewise a typed close date; otherwise the form shows the date the save will give.
+  // Likewise a typed close date; otherwise the form shows the date the save will give. It is worked
+  // out on each render, so it fills in when the team's time zone arrives.
   const [closeTouched, setCloseTouched] = useState(false);
+  const timezone = useMe().data?.timezone;
+  const closeDate = closeTouched
+    ? values.close_date
+    : defaultCloseDate(values.stage, deal, timezone);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -492,17 +509,21 @@ function DealFields({
       probability: probabilityTouched
         ? current.probability
         : String(stage === initial.stage && deal ? deal.probability : usualProbability(stage)),
-      close_date: closeTouched ? current.close_date : defaultCloseDate(stage, deal),
     }));
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const found = validateDeal(values);
+    const shown = { ...values, close_date: closeDate };
+    const found = validateDeal(shown);
+    // Blank and never typed: the team's time zone has not loaded. The server sets the date.
+    const dateFromServer = !closeTouched && closeDate === '';
+    if (dateFromServer) delete found.close_date;
     setErrors(found);
     setFormError('');
     if (Object.keys(found).length > 0) return;
-    const full = dealFromValues(values, probabilityTouched);
+    const full = dealFromValues(shown, probabilityTouched);
+    if (dateFromServer) delete full.close_date;
     setBusy(true);
     try {
       if (deal) await api.updateDeal(deal.id, dealChanges(full, deal, closeTouched, initial));
@@ -511,9 +532,9 @@ function DealFields({
       onClose();
     } catch (error) {
       setBusy(false);
-      const shown = saveErrors(error, fixedStage);
-      setErrors(shown.errors);
-      setFormError(shown.formError);
+      const failed = saveErrors(error, fixedStage);
+      setErrors(failed.errors);
+      setFormError(failed.formError);
     }
   }
 
@@ -586,7 +607,7 @@ function DealFields({
             <input
               {...control}
               type="date"
-              value={values.close_date}
+              value={closeDate}
               onChange={(event) => {
                 setCloseTouched(true);
                 set('close_date')(event);

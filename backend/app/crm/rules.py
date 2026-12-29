@@ -1,10 +1,14 @@
-"""The pure rules of the CRM (spec 4.4). No database, no clock: every input is an argument."""
+"""The pure rules of the CRM (spec 4.4). No database, no clock: every input is an argument.
+
+The one exception is today_in, which reads the clock unless it is given a moment.
+"""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Literal
 
 Stage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
@@ -141,3 +145,22 @@ def column_positions(ids: Sequence[int]) -> dict[int, int]:
 def clamp_position(position: int, column_length: int) -> int:
     """A target position clamped to 0 .. column_length (the end of the column)."""
     return max(0, min(position, column_length))
+
+
+def person_name(email: str) -> str:
+    """A person's name from their email: jane.smith@company.com is Jane Smith (R28)."""
+    before_at = email.partition("@")[0]
+    words = re.split(r"[._-]+", before_at.partition("+")[0])
+    return " ".join(word[0].upper() + word[1:] for word in words if word) or email
+
+
+def initials(name: str) -> str:
+    """The first letters of the first and last words, or one letter for a name of one word (R28)."""
+    words = name.split()
+    ends = words if len(words) < 2 else [words[0], words[-1]]
+    return "".join(word[0].upper() for word in ends)
+
+
+def today_in(zone: tzinfo, moment: datetime | None = None) -> date:
+    """The calendar date in a time zone, whatever zone this computer is in (R30)."""
+    return (moment or datetime.now(UTC)).astimezone(zone).date()

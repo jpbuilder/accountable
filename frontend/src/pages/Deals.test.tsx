@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Deal } from '../api';
 import { addDays, todayIso } from '../format';
-import { deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
+import { ME, deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
 import { Route, Routes } from 'react-router';
 import {
   DealDetailPage,
@@ -13,6 +13,13 @@ import {
   defaultCloseDate,
   validateDeal,
 } from './Deals';
+
+// Local times, because the dates on a detail page show in the computer's own time zone (R27).
+const ADDED_AT = new Date(2026, 10, 20, 9, 40).toISOString();
+const CHANGED_AT = new Date(2026, 11, 2, 9, 40).toISOString();
+
+/** Today for the team that ME belongs to. */
+const today = () => todayIso(ME.timezone);
 
 const DEAL: Deal = {
   id: 3,
@@ -29,16 +36,20 @@ const DEAL: Deal = {
   position: 0,
   is_late: false,
   days_late: 0,
-  created_at: '',
-  updated_at: '',
+  created_at: ADDED_AT,
+  updated_at: ADDED_AT,
+  created_by: 'Jane Smith',
+  updated_by: 'Jane Smith',
 };
 
 describe('DealForm', () => {
-  it('starts a new deal at New, with a close date 30 days out', () => {
+  it('starts a new deal at New, with a close date 30 days out', async () => {
     stubFetch({});
     renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} />);
     expect(screen.getByLabelText('Stage')).toHaveValue('new');
-    expect(screen.getByLabelText('Close date')).toHaveValue(addDays(todayIso(), 30));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Close date')).toHaveValue(addDays(today(), 30)),
+    );
     expect(screen.getByLabelText('Probability of close, %')).toHaveValue(10);
   });
 
@@ -128,10 +139,10 @@ describe('DealDetailPage', () => {
 });
 
 describe('the close date a new deal starts with (R14, decision 15)', () => {
-  it('is today for a deal added in the Won or Lost column', () => {
+  it('is today for a deal added in the Won or Lost column', async () => {
     stubFetch({});
     renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} fixedStage="won" />);
-    expect(screen.getByLabelText('Close date')).toHaveValue(todayIso());
+    await waitFor(() => expect(screen.getByLabelText('Close date')).toHaveValue(today()));
   });
 
   it('follows the stage until a date is typed', async () => {
@@ -140,13 +151,69 @@ describe('the close date a new deal starts with (R14, decision 15)', () => {
     renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} />);
     const close = screen.getByLabelText('Close date');
     await user.selectOptions(screen.getByLabelText('Stage'), 'lost');
-    expect(close).toHaveValue(todayIso());
+    await waitFor(() => expect(close).toHaveValue(today()));
     await user.selectOptions(screen.getByLabelText('Stage'), 'proposal');
-    expect(close).toHaveValue(addDays(todayIso(), 30));
+    expect(close).toHaveValue(addDays(today(), 30));
     await user.clear(close);
     await user.type(close, '2027-03-01');
     await user.selectOptions(screen.getByLabelText('Stage'), 'won');
     expect(close).toHaveValue('2027-03-01');
+  });
+});
+
+describe("the team's day, when the computer's is different (R30)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Two zones on different days at this moment, so the computer's own day can't pass for both.
+  it.each([
+    ['Pacific/Pago_Pago', '2026-11-22', '2026-12-22'],
+    ['Pacific/Kiritimati', '2026-11-24', '2026-12-24'],
+  ])('in %s, a new deal closes 30 days from %s', async (timezone, day, later) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-23T10:30:00Z') });
+    const user = userEvent.setup();
+    stubFetch({ 'GET /me': { ...ME, timezone } });
+    renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} />);
+    const close = screen.getByLabelText('Close date');
+    // Blank until the zone is known, never the computer's date.
+    expect(close).toHaveValue('');
+    await waitFor(() => expect(close).not.toHaveValue(''));
+    expect(close).toHaveValue(later);
+    await user.selectOptions(screen.getByLabelText('Stage'), 'won');
+    expect(close).toHaveValue(day);
+  });
+
+  it('leaves the date to the server when the time zone did not load', async () => {
+    const user = userEvent.setup();
+    const calls = stubFetch({
+      'GET /me': () => ({ status: 500, body: { detail: 'Error' } }),
+      'POST /deals': { id: 1 },
+    });
+    const onClose = vi.fn();
+    renderWithProviders(<DealForm open deal={null} onClose={onClose} />);
+    await user.type(screen.getByLabelText('Name'), 'Depot');
+    await user.type(screen.getByLabelText('Value, USD'), '100');
+    expect(screen.getByLabelText('Close date')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const body = calls.find((call) => call.method === 'POST')!.body;
+    expect(body).toMatchObject({ name: 'Depot', stage: 'new' });
+    expect(body).not.toHaveProperty('close_date');
+  });
+
+  it('still asks for a date that was typed and then cleared', async () => {
+    const user = userEvent.setup();
+    const calls = stubFetch({});
+    renderWithProviders(<DealForm open deal={null} onClose={vi.fn()} />);
+    const close = screen.getByLabelText('Close date');
+    await waitFor(() => expect(close).not.toHaveValue(''));
+    await user.type(screen.getByLabelText('Name'), 'Depot');
+    await user.type(screen.getByLabelText('Value, USD'), '100');
+    await user.clear(close);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(close).toHaveAccessibleDescription('Enter a close date.');
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
   });
 });
 
@@ -197,8 +264,10 @@ describe('a deal detail address', () => {
         occurred_at: '2026-11-20T10:00:00Z',
         follow_up_date: '2026-11-25',
         is_done: false,
-        created_at: '',
-        updated_at: '',
+        created_at: ADDED_AT,
+        updated_at: ADDED_AT,
+        created_by: 'Jane Smith',
+        updated_by: 'Jane Smith',
       },
       from_stage: null,
       to_stage: null,
@@ -294,15 +363,21 @@ describe('validateDeal', () => {
 describe('defaultCloseDate (R14, decision 15)', () => {
   it("keeps the deal's own date at its own stage, even Won", () => {
     const won = { ...DEAL, stage: 'won' as const };
-    expect(defaultCloseDate('won', won)).toBe(DEAL.close_date);
+    expect(defaultCloseDate('won', won, ME.timezone)).toBe(DEAL.close_date);
   });
 
   it("keeps the deal's own date when it moves to another open stage", () => {
-    expect(defaultCloseDate('negotiation', DEAL)).toBe(DEAL.close_date);
+    expect(defaultCloseDate('negotiation', DEAL, ME.timezone)).toBe(DEAL.close_date);
   });
 
   it('is today when the deal moves to Won or Lost', () => {
-    expect(defaultCloseDate('lost', DEAL)).toBe(todayIso());
+    expect(defaultCloseDate('lost', DEAL, ME.timezone)).toBe(today());
+  });
+
+  it("is blank until the team's time zone is known, when it depends on today", () => {
+    expect(defaultCloseDate('new', null, undefined)).toBe('');
+    expect(defaultCloseDate('won', DEAL, undefined)).toBe('');
+    expect(defaultCloseDate('negotiation', DEAL, undefined)).toBe(DEAL.close_date);
   });
 });
 
@@ -440,6 +515,8 @@ describe('the deals list (R6)', () => {
     expect(screen.getByRole('link', { name: 'Ana Ruiz' })).toHaveAttribute('href', '/contacts/4');
     expect(screen.getByText('Late, 3 days')).toBeInTheDocument();
     expect(screen.getAllByText('None')).toHaveLength(2);
+    // The table doesn't show a person (R27).
+    expect(screen.queryByText(/Jane Smith/)).toBeNull();
   });
 
   it('says when there are no deals yet, and when none match', async () => {
@@ -512,6 +589,22 @@ describe('the deal detail page', () => {
     );
     expect(screen.getByRole('link', { name: 'Ana Ruiz' })).toHaveAttribute('href', '/contacts/4');
     expect(screen.getByText('Late, 3 days')).toBeInTheDocument();
+  });
+
+  it('says who added the deal and who last changed it (R27)', async () => {
+    stubFetch({
+      'GET /deals/7': {
+        ...LINKED,
+        updated_at: CHANGED_AT,
+        updated_by: 'Sam Lee',
+        organization: null,
+        contact: null,
+      },
+    });
+    renderDetail();
+    const details = await screen.findByRole('region', { name: 'Details' });
+    expect(within(details).getByText('Added by Jane Smith on 20 Nov 2026')).toBeInTheDocument();
+    expect(within(details).getByText('Last changed by Sam Lee on 2 Dec 2026')).toBeInTheDocument();
   });
 
   it('opens the form to edit the deal', async () => {

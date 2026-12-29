@@ -1,11 +1,15 @@
-"""Startup (R3, R18, 4.10): sample data loads once, data survives restarts and second instances."""
+"""Startup (R3, R18, R30, 4.10): sample data loads once, data survives restarts and second instances."""
+
+from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import delete, func, select
 
 from app.crm.tables import activities, contacts, deals, organizations, stage_changes
-from tests.conftest import engine_of, make_client
+from tests.conftest import app_of, engine_of, make_client
 from tests.helpers import make_org
+from tests.tokens import make_settings
 
 
 def _counts(client):
@@ -78,3 +82,14 @@ def test_the_database_file_is_where_the_path_says(tmp_path, monkeypatch, today, 
         make_org(client)
     assert path.is_file()
     assert sorted(p.name for p in path.parent.iterdir()) == ["accountable.db"]
+
+
+def test_today_is_the_day_in_the_teams_time_zone(client):
+    # The two zones are 25 hours apart, so their dates differ whatever the time is now.
+    app = app_of(client)
+    app.dependency_overrides.clear()
+    days = []
+    for name in ("Pacific/Kiritimati", "Pacific/Niue"):
+        app.state.settings = make_settings(timezone=ZoneInfo(name))
+        days.append(date.fromisoformat(client.get("/api/dashboard").json()["today"]))
+    assert days[0] - days[1] in (timedelta(days=1), timedelta(days=2))

@@ -18,15 +18,25 @@ import random
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 
-from sqlalchemy import Engine, delete, insert, select
+from sqlalchemy import Connection, Engine, delete, func, insert, select
 from sqlalchemy.exc import IntegrityError
 
 from app.crm import rules
-from app.crm.tables import activities, app_state, contacts, deals, organizations, stage_changes
-from app.db import create_tables, database_path, make_engine, utc_timestamp, write_transaction
+from app.crm.people import SAMPLE_DATA_PERSON
+from app.crm.tables import (
+    activities,
+    app_state,
+    contacts,
+    deals,
+    organizations,
+    people,
+    stage_changes,
+)
+from app.db import database_path, make_engine, migrate, utc_timestamp, write_transaction
+from app.settings import SettingsError, read_timezone
 
 SAMPLE_DATA_FLAG = "sample_data_loaded"
 RANDOM_SEED = 20261123
@@ -363,9 +373,9 @@ LARGE = Profile(
 PROFILES = {"default": DEFAULT, "large": LARGE}
 
 
-def _stamp(day: date, hour: int, minute: int) -> str:
-    """A local date and time on this computer, as a UTC timestamp."""
-    return utc_timestamp(datetime.combine(day, time(hour, minute)).astimezone(UTC))
+def _stamp(zone: tzinfo | None, day: date, hour: int, minute: int) -> str:
+    """A date and time in this zone, or in this computer's without one, as a UTC timestamp."""
+    return utc_timestamp(datetime.combine(day, time(hour, minute), tzinfo=zone).astimezone(UTC))
 
 
 def _months_back(today: date, months: int) -> tuple[int, int]:
@@ -390,10 +400,12 @@ def _organization_names(rng: random.Random, profile: Profile) -> list[tuple[str,
     return named
 
 
-def _build_organizations(rng: random.Random, today: date, profile: Profile) -> list[dict[str, Any]]:
+def _build_organizations(
+    rng: random.Random, zone: tzinfo | None, today: date, profile: Profile
+) -> list[dict[str, Any]]:
     org_rows: list[dict[str, Any]] = []
     for index, (name, industry) in enumerate(_organization_names(rng, profile), start=1):
-        created = _stamp(today - timedelta(days=400 - index % 300), 9, 0)
+        created = _stamp(zone, today - timedelta(days=400 - index % 300), 9, 0)
         slug = "".join(ch for ch in name.lower() if ch.isalnum())
         org_rows.append(
             {
@@ -418,7 +430,11 @@ def _contact_name(rng: random.Random, used_names: set[str]) -> str:
 
 
 def _build_contacts(
-    rng: random.Random, today: date, profile: Profile, org_rows: list[dict[str, Any]]
+    rng: random.Random,
+    zone: tzinfo | None,
+    today: date,
+    profile: Profile,
+    org_rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     statuses = [status for status, count in profile.contacts.items() for _ in range(count)]
     rng.shuffle(statuses)
@@ -431,7 +447,7 @@ def _build_contacts(
         org = org_rows[(index - 1) % len(org_rows)] if has_org else None
         first, last = name.lower().split(" ", 1)
         domain = org["website"] if org else "mail.example"
-        created = _stamp(today - timedelta(days=380 - index % 360), 10, 15)
+        created = _stamp(zone, today - timedelta(days=380 - index % 360), 10, 15)
         contact_rows.append(
             {
                 "id": index,
@@ -541,6 +557,7 @@ def _deal_name(
 
 def _build_deals(
     rng: random.Random,
+    zone: tzinfo | None,
     today: date,
     profile: Profile,
     org_rows: list[dict[str, Any]],
@@ -565,7 +582,7 @@ def _build_deals(
         if index in hand_set and rules.is_open(stage):
             probability = max(5, min(95, probability + rng.choice([-10, -5, 5, 10, 15])))
         created_day = min(close_date, today) - timedelta(days=rng.randint(20, 120))
-        created = _stamp(created_day, 11, 0)
+        created = _stamp(zone, created_day, 11, 0)
         deal_rows.append(
             {
                 "id": deal_id,
@@ -628,7 +645,7 @@ def _last_change_day(
 
 
 def _build_stage_changes(
-    rng: random.Random, today: date, deal_rows: list[dict[str, Any]]
+    rng: random.Random, zone: tzinfo | None, today: date, deal_rows: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """Stage changes: the path each deal took from New to its stage."""
     change_rows: list[dict[str, Any]] = []
@@ -650,7 +667,7 @@ def _build_stage_changes(
                     "deal_id": deal["id"],
                     "from_stage": path[step],
                     "to_stage": path[step + 1],
-                    "changed_at": _stamp(day, 9 + step * 2, 10 + step * 7),
+                    "changed_at": _stamp(zone, day, 9 + step * 2, 10 + step * 7),
                 }
             )
     change_rows.sort(key=lambda row: (row["changed_at"], row["deal_id"]))
@@ -717,6 +734,7 @@ def _follow_up_date(
 
 def _build_activities(
     rng: random.Random,
+    zone: tzinfo | None,
     today: date,
     profile: Profile,
     org_rows: list[dict[str, Any]],
@@ -732,6 +750,7 @@ def _build_activities(
         record, who, org_name = _activity_subject(rng, contact_rows, deal_rows, org_names)
         days_ago = rng.randint(1, 120)
         occurred = _stamp(
+            zone,
             today - timedelta(days=days_ago),
             rng.randint(8, 17),
             rng.choice([0, 10, 20, 30, 40, 50]),
@@ -745,7 +764,7 @@ def _build_activities(
             follow_up_date, is_done = _follow_up_date(rng, slot, today, plan)
             # Logged a few days before the follow-up was due, and never later than yesterday.
             logged = min(follow_up_date, yesterday) - timedelta(days=rng.randint(1, 10))
-            occurred = _stamp(logged, rng.randint(8, 17), rng.choice([0, 15, 30, 45]))
+            occurred = _stamp(zone, logged, rng.randint(8, 17), rng.choice([0, 15, 30, 45]))
         activity_rows.append(
             {
                 "type": kind,
@@ -764,18 +783,24 @@ def _build_activities(
     return activity_rows
 
 
-def build_sample_data(today: date, profile: Profile = DEFAULT) -> dict[str, list[dict[str, Any]]]:
+def build_sample_data(
+    today: date, profile: Profile = DEFAULT, zone: tzinfo | None = None
+) -> dict[str, list[dict[str, Any]]]:
     """Every sample row, with ids, ready to insert. Pure: the same inputs give the same rows.
+
+    `zone` is the team's time zone, which `today` is in.
 
     One random generator runs through the steps in a fixed order, so the order of the calls
     below, and of the random draws inside each, is part of the output.
     """
     rng = random.Random(RANDOM_SEED)
-    org_rows = _build_organizations(rng, today, profile)
-    contact_rows = _build_contacts(rng, today, profile, org_rows)
-    deal_rows = _build_deals(rng, today, profile, org_rows, contact_rows)
-    change_rows = _build_stage_changes(rng, today, deal_rows)
-    activity_rows = _build_activities(rng, today, profile, org_rows, contact_rows, deal_rows)
+    org_rows = _build_organizations(rng, zone, today, profile)
+    contact_rows = _build_contacts(rng, zone, today, profile, org_rows)
+    deal_rows = _build_deals(rng, zone, today, profile, org_rows, contact_rows)
+    change_rows = _build_stage_changes(rng, zone, today, deal_rows)
+    activity_rows = _build_activities(rng, zone, today, profile, org_rows, contact_rows, deal_rows)
+    for row in (*org_rows, *contact_rows, *deal_rows, *activity_rows):
+        row["created_by"] = row["updated_by"] = SAMPLE_DATA_PERSON["id"]
     return {
         "organizations": org_rows,
         "contacts": contact_rows,
@@ -794,43 +819,52 @@ _TABLES = {
 }
 
 
-def _insert_sample_data(conn, today: date, profile: Profile) -> None:
-    data = build_sample_data(today, profile)
+def _insert_sample_data(
+    conn: Connection, today: date, profile: Profile, zone: tzinfo | None
+) -> None:
+    data = build_sample_data(today, profile, zone)
+    conn.execute(insert(people).values(**SAMPLE_DATA_PERSON))
     for name, table in _TABLES.items():
         rows = data[name]
         for start in range(0, len(rows), 500):
             conn.execute(insert(table), rows[start : start + 500])
+        if conn.dialect.name == "postgresql":
+            # The rows bring their own ids, which Postgres's counter doesn't notice. Without this,
+            # the next record added would get an id already taken.
+            counter = func.pg_get_serial_sequence(table.name, "id")
+            conn.execute(select(func.setval(counter, func.max(table.c.id))))
 
 
-def load_sample_data_once(engine: Engine, today: date, profile: Profile = DEFAULT) -> bool:
+def load_sample_data_once(
+    engine: Engine, today: date, profile: Profile = DEFAULT, zone: tzinfo | None = None
+) -> bool:
     """Load the sample data if it has never been loaded into this database (R3, R18).
 
-    The flag goes in first, in the same transaction, so a second app starting on the same file
+    The flag goes in first, in the same transaction, so a second app starting on the same database
     at the same moment waits, then finds the flag and loads nothing. Returns True if it loaded.
     """
-    with engine.connect() as conn:
-        flag = conn.execute(
-            select(app_state.c.value).where(app_state.c.key == SAMPLE_DATA_FLAG)
-        ).first()
-    if flag is not None:
-        return False
-    try:
-        with write_transaction(engine) as conn:
+    with write_transaction(engine) as conn:
+        flag = select(app_state.c.value).where(app_state.c.key == SAMPLE_DATA_FLAG)
+        if conn.execute(flag).first() is not None:
+            return False
+        try:
             conn.execute(insert(app_state).values(key=SAMPLE_DATA_FLAG, value=today.isoformat()))
-            _insert_sample_data(conn, today, profile)
-    except IntegrityError:
-        return False  # another app loaded it first
+        except IntegrityError:
+            return False  # another app on the same SQLite file loaded it first
+        _insert_sample_data(conn, today, profile, zone)
     return True
 
 
-def reset(engine: Engine, today: date, profile: Profile = DEFAULT) -> None:
+def reset(
+    engine: Engine, today: date, profile: Profile = DEFAULT, zone: tzinfo | None = None
+) -> None:
     """Replace all data with the sample data, in one transaction (R19)."""
-    create_tables(engine)
+    migrate(engine)
     with write_transaction(engine) as conn:
-        for table in (activities, stage_changes, deals, contacts, organizations, app_state):
+        for table in (activities, stage_changes, deals, contacts, organizations, people, app_state):
             conn.execute(delete(table))
         conn.execute(insert(app_state).values(key=SAMPLE_DATA_FLAG, value=today.isoformat()))
-        _insert_sample_data(conn, today, profile)
+        _insert_sample_data(conn, today, profile, zone)
 
 
 def main(argv: list[str] | None = None, *, stdin=None, stdout=None) -> int:
@@ -844,6 +878,11 @@ def main(argv: list[str] | None = None, *, stdin=None, stdout=None) -> int:
         "--profile", choices=sorted(PROFILES), default="default", help="the size of the sample data"
     )
     args = parser.parse_args(argv)
+    try:
+        zone = read_timezone()
+    except SettingsError as error:
+        stdout.write(f"{error}\n")
+        return 1
     path = database_path()
     if not args.yes:
         stdout.write(
@@ -856,7 +895,7 @@ def main(argv: list[str] | None = None, *, stdin=None, stdout=None) -> int:
             return 1
     engine = make_engine(path)
     try:
-        reset(engine, date.today(), PROFILES[args.profile])
+        reset(engine, rules.today_in(zone), PROFILES[args.profile], zone)
     finally:
         engine.dispose()
     profile = PROFILES[args.profile]

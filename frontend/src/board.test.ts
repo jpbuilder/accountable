@@ -38,6 +38,8 @@ function deal(
     days_late: 0,
     created_at: '',
     updated_at: '',
+    created_by: 'Jane Smith',
+    updated_by: 'Jane Smith',
   };
 }
 

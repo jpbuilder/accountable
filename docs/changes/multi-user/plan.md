@@ -25,6 +25,7 @@ The tables, the migrations, who did what, today, and the search endpoint.
 | `backend/tests/conftest.py` | A signed-in client, a second person's client, a signed-out client, and a migrated database copied for each test. Blocks connections to other computers. |
 | `backend/tests/test_people.py`, `test_search.py`, `test_migrations.py`, `test_postgres.py` (new) | See Proof. |
 | `backend/tests/test_rules.py`, `test_schema.py`, `test_startup.py`, `test_reset.py`, `test_seed.py` | The new rules, and `migrate()` in place of `create_tables()`. |
+| `backend/tests/test_delete.py`, `test_pipeline.py` | One test in each calls a write function directly, so it now passes the person. |
 
 ### Part B: Sign-in check and running
 

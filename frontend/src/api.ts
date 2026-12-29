@@ -1,7 +1,8 @@
 // Calls to /api and the query keys (spec 4.5, 4.9).
 // Amounts are in cents, dates are YYYY-MM-DD and timestamps are UTC with a Z suffix.
 
-import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { hashKey, useQuery, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { currentSession, getToken, renewToken, sessionRefused, SignInUnreachable } from './auth';
 import type { ActivityType, Stage, Status } from './format';
 
 export type Order = 'asc' | 'desc';
@@ -11,7 +12,21 @@ export interface Link {
   name: string;
 }
 
-export interface Organization {
+/** Who added a record and who last changed it, as names. Null means it was not recorded (R27). */
+export interface People {
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+/** The signed-in person, and the team's time zone, such as "America/New_York" (R28, R30). */
+export interface Me {
+  name: string;
+  initials: string;
+  email: string;
+  timezone: string;
+}
+
+export interface Organization extends People {
   id: number;
   name: string;
   website: string;
@@ -23,7 +38,7 @@ export interface Organization {
   updated_at: string;
 }
 
-export interface Contact {
+export interface Contact extends People {
   id: number;
   name: string;
   email: string;
@@ -36,7 +51,7 @@ export interface Contact {
   updated_at: string;
 }
 
-export interface Deal {
+export interface Deal extends People {
   id: number;
   name: string;
   organization_id: number | null;
@@ -70,7 +85,7 @@ export interface DealDetail extends Deal {
   contact: (Link & { status: Status }) | null;
 }
 
-export interface Activity {
+export interface Activity extends People {
   id: number;
   type: ActivityType;
   contact_id: number | null;
@@ -166,14 +181,53 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+/** One try, with the token. */
+function send(method: string, path: string, body: unknown, token: string | null) {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+/** Stop a request whose session has ended, so nothing it brings back is kept (R26). */
+function checkSession(session: number) {
+  if (session !== currentSession()) throw new ApiError(401, 'You have signed out.');
+}
+
+/** Send with the token. After a 401, renew the token and try once more, then sign out (4.9). */
+async function sendSignedIn(method: string, path: string, body: unknown): Promise<Response> {
+  const session = currentSession();
+  try {
+    const token = await getToken();
+    checkSession(session);
+    let response = await send(method, path, body, token);
+    checkSession(session);
+    if (response.status !== 401) return response;
+    const renewed = await renewToken(token);
+    checkSession(session);
+    if (renewed) {
+      response = await send(method, path, body, renewed);
+      checkSession(session);
+    }
+    if (response.status === 401) void sessionRefused();
+    return response;
+  } catch (error) {
+    // Supabase is out of reach, which says nothing about the session: treat it as the backend's 503.
+    if (error instanceof SignInUnreachable) throw new ApiError(503, error.message);
+    throw error;
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const session = currentSession();
+  const response = await sendSignedIn(method, path, body);
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
+  checkSession(session);
   if (!response.ok) {
     const fields: FieldErrors = {};
     for (const problem of data?.errors ?? []) {
@@ -203,6 +257,8 @@ export interface ListParams {
 }
 
 export const api = {
+  me: () => request<Me>('GET', '/me'),
+
   organizations: (params: ListParams = {}) =>
     request<Organization[]>('GET', `/organizations${query({ ...params })}`),
   organization: (id: number) => request<OrganizationDetail>('GET', `/organizations/${id}`),
@@ -247,6 +303,7 @@ export const api = {
 
 /** Query keys. Search, filter and sort settings are part of each list's key (4.9). */
 export const keys = {
+  me: ['me'] as const,
   organizations: (params: ListParams) => ['organizations', 'list', params] as const,
   organization: (id: number) => ['organizations', 'detail', id] as const,
   contacts: (params: ListParams) => ['contacts', 'list', params] as const,
@@ -260,6 +317,11 @@ export const keys = {
   pipeline: ['pipeline'] as const,
   dashboard: ['dashboard'] as const,
 };
+
+/** The signed-in person and the team's time zone. Asked for once, then shared by every page. */
+export function useMe() {
+  return useQuery({ queryKey: keys.me, queryFn: api.me, staleTime: Infinity });
+}
 
 /**
  * After a write, refresh every query the write could change: lists, detail pages, the pipeline,

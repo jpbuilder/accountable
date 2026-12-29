@@ -7,12 +7,14 @@ from typing import Any
 
 from sqlalchemy import Connection, Engine, delete, insert, select, update
 
+from app.auth import Person
 from app.crm import rules
+from app.crm.people import columns_with_names, write_as
 from app.crm.records import FieldError, NotFound
 from app.crm.rules import TimelineKey
 from app.crm.schemas import ActivityCreate, ActivityUpdate
 from app.crm.tables import activities, contacts, deals, stage_changes
-from app.db import inserted_id, utc_timestamp, write_transaction
+from app.db import inserted_id, utc_timestamp
 
 
 def _activity(row: Mapping[str, Any]) -> dict:
@@ -27,21 +29,24 @@ def _activity(row: Mapping[str, Any]) -> dict:
         "is_done": bool(row["is_done"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
+        "created_by": row["created_by"],
+        "updated_by": row["updated_by"],
     }
 
 
 def _get(conn: Connection, activity_id: int) -> dict:
-    row = conn.execute(select(activities).where(activities.c.id == activity_id)).mappings().first()
+    query = select(*columns_with_names(activities)).where(activities.c.id == activity_id)
+    row = conn.execute(query).mappings().first()
     if row is None:
         raise NotFound("Activity not found.")
     return _activity(row)
 
 
-def create_activity(engine: Engine, data: ActivityCreate) -> dict:
+def create_activity(engine: Engine, person: Person, data: ActivityCreate) -> dict:
     """Log an activity on one contact or one deal, never both (R9)."""
     if (data.contact_id is None) == (data.deal_id is None):
         raise FieldError("contact_id", "Choose a contact or a deal, not both.")
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         if data.contact_id is not None:
             if (
                 conn.execute(select(contacts.c.id).where(contacts.c.id == data.contact_id)).first()
@@ -64,13 +69,15 @@ def create_activity(engine: Engine, data: ActivityCreate) -> dict:
                     is_done=data.is_done if data.follow_up_date is not None else False,
                     created_at=now,
                     updated_at=now,
+                    created_by=person.id,
+                    updated_by=person.id,
                 )
             )
         )
         return _get(conn, activity_id)
 
 
-def update_activity(engine: Engine, activity_id: int, data: ActivityUpdate) -> dict:
+def update_activity(engine: Engine, person: Person, activity_id: int, data: ActivityUpdate) -> dict:
     """Edit an activity, or mark it done. The record it belongs to does not change."""
     values = data.model_dump(exclude_unset=True)
     for field in ("type", "description", "occurred_at", "is_done"):
@@ -81,7 +88,7 @@ def update_activity(engine: Engine, activity_id: int, data: ActivityUpdate) -> d
             raise FieldError(field, message)
     if "occurred_at" in values:
         values["occurred_at"] = utc_timestamp(values["occurred_at"])
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         current = _get(conn, activity_id)
         follow_up_date = values.get("follow_up_date", current["follow_up_date"])
         if follow_up_date is None:
@@ -90,13 +97,13 @@ def update_activity(engine: Engine, activity_id: int, data: ActivityUpdate) -> d
             conn.execute(
                 update(activities)
                 .where(activities.c.id == activity_id)
-                .values(**values, updated_at=utc_timestamp())
+                .values(**values, updated_at=utc_timestamp(), updated_by=person.id)
             )
         return _get(conn, activity_id)
 
 
-def delete_activity(engine: Engine, activity_id: int) -> None:
-    with write_transaction(engine) as conn:
+def delete_activity(engine: Engine, person: Person, activity_id: int) -> None:
+    with write_as(engine, person) as conn:
         _get(conn, activity_id)
         conn.execute(delete(activities).where(activities.c.id == activity_id))
 
@@ -107,7 +114,7 @@ def delete_activity(engine: Engine, activity_id: int) -> None:
 def _activity_entries(conn: Connection, condition, limit: int | None = None) -> list[dict]:
     query = (
         select(
-            activities,
+            *columns_with_names(activities),
             contacts.c.name.label("contact_name"),
             deals.c.name.label("deal_name"),
         )

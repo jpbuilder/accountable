@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from app.crm import records
 from app.crm.tables import activities, contacts, deals, organizations, stage_changes
 from tests.helpers import make_activity, make_contact, make_deal, make_org
+from tests.tokens import JANE
 
 
 def _count(engine, table, condition=None):
@@ -142,5 +143,5 @@ def test_a_failure_half_way_through_a_delete_changes_nothing(
     ]
     delete_function = getattr(records, f"delete_{kind}")
     with pytest.raises(RuntimeError, match="forced failure"):
-        delete_function(engine, target["id"])
+        delete_function(engine, JANE, target["id"])
     assert _snapshot(engine) == before

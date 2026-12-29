@@ -5,12 +5,13 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, Path, Request, Response
+from fastapi import Depends, FastAPI, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
-from app.crm import activities, dashboard, pipeline, records
+from app.auth import Person, closed_router, current_person
+from app.crm import activities, dashboard, pipeline, records, rules
 from app.crm.records import FieldError, NotFound
 from app.crm.schemas import (
     MAX_ID,
@@ -36,17 +37,19 @@ from app.crm.schemas import (
     OrganizationUpdate,
     Pipeline,
     PipelineMove,
+    SearchText,
     StageName,
     StatusName,
     TimelineEntry,
 )
 
-router = APIRouter(prefix="/api")
+# The check is on the whole router, so a new route is closed until someone opens it (spec 4.10).
+router = closed_router("/api")
 
 
-def get_today() -> date:
-    """Today's date on this computer. Tests replace it through app.dependency_overrides (4.10)."""
-    return date.today()
+def get_today(request: Request) -> date:
+    """Today in the team's time zone (R30). Tests replace it through app.dependency_overrides."""
+    return rules.today_in(request.app.state.settings.timezone)
 
 
 def get_engine(request: Request) -> Engine:
@@ -55,7 +58,9 @@ def get_engine(request: Request) -> Engine:
 
 EngineDep = Annotated[Engine, Depends(get_engine)]
 TodayDep = Annotated[date, Depends(get_today)]
-# A record id in the address. A number larger than any id SQLite can store gets a 422, not a 500.
+# Who is asking, for the routes that write. FastAPI checks the token once for each request.
+PersonDep = Annotated[Person, Depends(current_person)]
+# A record id in the address. A number larger than any id a record can have gets a 422, not a 500.
 PathId = Annotated[int, Path(le=MAX_ID)]
 
 
@@ -66,14 +71,16 @@ OrganizationSort = Literal["name", "industry", "website", "contacts", "deals"]
 
 @router.get("/organizations", response_model=list[OrganizationRow])
 def list_organizations(
-    engine: EngineDep, q: str = "", sort: OrganizationSort = "name", order: Order = "asc"
+    engine: EngineDep, q: SearchText = "", sort: OrganizationSort = "name", order: Order = "asc"
 ):
     return records.list_organizations(engine, q=q, sort=sort, order=order)
 
 
 @router.post("/organizations", response_model=OrganizationDetail, status_code=201)
-def create_organization(body: OrganizationCreate, engine: EngineDep, today: TodayDep):
-    organization_id = records.create_organization(engine, body)
+def create_organization(
+    body: OrganizationCreate, engine: EngineDep, person: PersonDep, today: TodayDep
+):
+    organization_id = records.create_organization(engine, person, body)
     return records.get_organization(engine, organization_id, today)
 
 
@@ -84,15 +91,19 @@ def get_organization(organization_id: PathId, engine: EngineDep, today: TodayDep
 
 @router.patch("/organizations/{organization_id}", response_model=OrganizationDetail)
 def update_organization(
-    organization_id: PathId, body: OrganizationUpdate, engine: EngineDep, today: TodayDep
+    organization_id: PathId,
+    body: OrganizationUpdate,
+    engine: EngineDep,
+    person: PersonDep,
+    today: TodayDep,
 ):
-    records.update_organization(engine, organization_id, body)
+    records.update_organization(engine, person, organization_id, body)
     return records.get_organization(engine, organization_id, today)
 
 
 @router.delete("/organizations/{organization_id}", status_code=204)
-def delete_organization(organization_id: PathId, engine: EngineDep):
-    records.delete_organization(engine, organization_id)
+def delete_organization(organization_id: PathId, engine: EngineDep, person: PersonDep):
+    records.delete_organization(engine, person, organization_id)
     return Response(status_code=204)
 
 
@@ -109,7 +120,7 @@ ContactSort = Literal["name", "organization", "job_title", "email", "phone", "st
 @router.get("/contacts", response_model=list[ContactRow])
 def list_contacts(
     engine: EngineDep,
-    q: str = "",
+    q: SearchText = "",
     status: Literal["all"] | StatusName = "all",
     sort: ContactSort = "name",
     order: Order = "asc",
@@ -118,8 +129,8 @@ def list_contacts(
 
 
 @router.post("/contacts", response_model=ContactDetail, status_code=201)
-def create_contact(body: ContactCreate, engine: EngineDep, today: TodayDep):
-    contact_id = records.create_contact(engine, body)
+def create_contact(body: ContactCreate, engine: EngineDep, person: PersonDep, today: TodayDep):
+    contact_id = records.create_contact(engine, person, body)
     return records.get_contact(engine, contact_id, today)
 
 
@@ -129,14 +140,16 @@ def get_contact(contact_id: PathId, engine: EngineDep, today: TodayDep):
 
 
 @router.patch("/contacts/{contact_id}", response_model=ContactDetail)
-def update_contact(contact_id: PathId, body: ContactUpdate, engine: EngineDep, today: TodayDep):
-    records.update_contact(engine, contact_id, body)
+def update_contact(
+    contact_id: PathId, body: ContactUpdate, engine: EngineDep, person: PersonDep, today: TodayDep
+):
+    records.update_contact(engine, person, contact_id, body)
     return records.get_contact(engine, contact_id, today)
 
 
 @router.delete("/contacts/{contact_id}", status_code=204)
-def delete_contact(contact_id: PathId, engine: EngineDep):
-    records.delete_contact(engine, contact_id)
+def delete_contact(contact_id: PathId, engine: EngineDep, person: PersonDep):
+    records.delete_contact(engine, person, contact_id)
     return Response(status_code=204)
 
 
@@ -168,7 +181,7 @@ DealSort = Literal[
 def list_deals(
     engine: EngineDep,
     today: TodayDep,
-    q: str = "",
+    q: SearchText = "",
     stage: Literal["all"] | StageName = "all",
     sort: DealSort = "close_date",
     order: Order = "asc",
@@ -177,8 +190,8 @@ def list_deals(
 
 
 @router.post("/deals", response_model=DealDetail, status_code=201)
-def create_deal(body: DealCreate, engine: EngineDep, today: TodayDep):
-    deal_id = records.create_deal(engine, body, today)
+def create_deal(body: DealCreate, engine: EngineDep, person: PersonDep, today: TodayDep):
+    deal_id = records.create_deal(engine, person, body, today)
     return records.get_deal(engine, deal_id, today)
 
 
@@ -188,14 +201,16 @@ def get_deal(deal_id: PathId, engine: EngineDep, today: TodayDep):
 
 
 @router.patch("/deals/{deal_id}", response_model=DealDetail)
-def update_deal(deal_id: PathId, body: DealUpdate, engine: EngineDep, today: TodayDep):
-    records.update_deal(engine, deal_id, body, today)
+def update_deal(
+    deal_id: PathId, body: DealUpdate, engine: EngineDep, person: PersonDep, today: TodayDep
+):
+    records.update_deal(engine, person, deal_id, body, today)
     return records.get_deal(engine, deal_id, today)
 
 
 @router.delete("/deals/{deal_id}", status_code=204)
-def delete_deal(deal_id: PathId, engine: EngineDep):
-    records.delete_deal(engine, deal_id)
+def delete_deal(deal_id: PathId, engine: EngineDep, person: PersonDep):
+    records.delete_deal(engine, person, deal_id)
     return Response(status_code=204)
 
 
@@ -213,18 +228,20 @@ def deal_timeline(deal_id: PathId, engine: EngineDep):
 
 
 @router.post("/activities", response_model=Activity, status_code=201)
-def create_activity(body: ActivityCreate, engine: EngineDep):
-    return activities.create_activity(engine, body)
+def create_activity(body: ActivityCreate, engine: EngineDep, person: PersonDep):
+    return activities.create_activity(engine, person, body)
 
 
 @router.patch("/activities/{activity_id}", response_model=Activity)
-def update_activity(activity_id: PathId, body: ActivityUpdate, engine: EngineDep):
-    return activities.update_activity(engine, activity_id, body)
+def update_activity(
+    activity_id: PathId, body: ActivityUpdate, engine: EngineDep, person: PersonDep
+):
+    return activities.update_activity(engine, person, activity_id, body)
 
 
 @router.delete("/activities/{activity_id}", status_code=204)
-def delete_activity(activity_id: PathId, engine: EngineDep):
-    activities.delete_activity(engine, activity_id)
+def delete_activity(activity_id: PathId, engine: EngineDep, person: PersonDep):
+    activities.delete_activity(engine, person, activity_id)
     return Response(status_code=204)
 
 
@@ -237,8 +254,8 @@ def get_pipeline(engine: EngineDep, today: TodayDep):
 
 
 @router.post("/pipeline/move", response_model=Pipeline)
-def move_card(body: PipelineMove, engine: EngineDep, today: TodayDep):
-    pipeline.move_deal(engine, body, today)
+def move_card(body: PipelineMove, engine: EngineDep, person: PersonDep, today: TodayDep):
+    pipeline.move_deal(engine, person, body, today)
     return pipeline.get_board(engine, today)
 
 

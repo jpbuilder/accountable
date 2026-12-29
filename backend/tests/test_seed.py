@@ -2,11 +2,13 @@
 
 import itertools
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
 from app.crm import rules
+from app.crm.people import SAMPLE_DATA_PERSON
 from app.crm.seed import DEFAULT, LARGE, build_sample_data
 
 TODAY = date(2026, 11, 23)
@@ -165,3 +167,20 @@ def test_the_large_profile():
     data = build_sample_data(TODAY, LARGE)
     assert len(data["deals"]) == 500
     assert len(data["contacts"]) == 1000
+
+
+def test_every_record_is_added_by_sample_data(data):
+    for name in ("organizations", "contacts", "deals", "activities"):
+        assert {(row["created_by"], row["updated_by"]) for row in data[name]} == {
+            (SAMPLE_DATA_PERSON["id"], SAMPLE_DATA_PERSON["id"])
+        }
+
+
+@pytest.mark.parametrize("name", ["Pacific/Kiritimati", "Pacific/Niue", "UTC"])
+def test_times_are_in_the_teams_zone(name):
+    # Office hours for the team, and none on or after their today, wherever the server is.
+    zone = ZoneInfo(name)
+    for row in build_sample_data(TODAY, zone=zone)["activities"]:
+        at = datetime.fromisoformat(row["occurred_at"]).astimezone(zone)
+        assert 8 <= at.hour <= 17
+        assert at.date() < TODAY

@@ -105,6 +105,8 @@ describe('editing an activity (R9)', () => {
     is_done: false,
     created_at: '2026-11-22T09:30:00Z',
     updated_at: '2026-11-22T09:30:00Z',
+    created_by: 'Jane Smith',
+    updated_by: 'Jane Smith',
   };
 
   function renderEdit(onClose = vi.fn()) {

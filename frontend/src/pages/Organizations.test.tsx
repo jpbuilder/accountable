@@ -11,6 +11,10 @@ import {
   organizationImpactText,
 } from './Organizations';
 
+// Local times, because the dates on a detail page show in the computer's own time zone (R27).
+const ADDED_AT = new Date(2026, 10, 20, 9, 40).toISOString();
+const CHANGED_AT = new Date(2026, 11, 2, 9, 40).toISOString();
+
 describe('OrganizationForm', () => {
   it('shows the error beside the field and announces it', async () => {
     const user = userEvent.setup();
@@ -94,8 +98,10 @@ describe('OrganizationDetailPage', () => {
         notes: '',
         contacts_count: 0,
         deals_count: 0,
-        created_at: '',
-        updated_at: '',
+        created_at: ADDED_AT,
+        updated_at: ADDED_AT,
+        created_by: 'Jane Smith',
+        updated_by: 'Jane Smith',
         contacts: [],
         deals: [],
       },
@@ -117,8 +123,10 @@ describe('editing an organization', () => {
       notes: 'Met at the depot fair.',
       contacts_count: 0,
       deals_count: 0,
-      created_at: '',
-      updated_at: '',
+      created_at: ADDED_AT,
+      updated_at: ADDED_AT,
+      created_by: 'Jane Smith',
+      updated_by: 'Jane Smith',
     };
     renderWithProviders(<OrganizationForm open organization={organization} onClose={vi.fn()} />);
     await user.type(screen.getByLabelText('Industry'), 'Logistics');
@@ -136,8 +144,10 @@ const NORTHGATE = {
   notes: 'Met at the depot fair.',
   contacts_count: 3,
   deals_count: 1,
-  created_at: '',
-  updated_at: '',
+  created_at: ADDED_AT,
+  updated_at: ADDED_AT,
+  created_by: 'Jane Smith',
+  updated_by: 'Jane Smith',
 };
 
 const TERN = {
@@ -160,8 +170,10 @@ const CONTACT = {
   organization_id: 2,
   organization_name: 'Northgate Logistics',
   status: 'customer' as const,
-  created_at: '',
-  updated_at: '',
+  created_at: ADDED_AT,
+  updated_at: ADDED_AT,
+  created_by: 'Jane Smith',
+  updated_by: 'Jane Smith',
 };
 
 const DEAL = {
@@ -179,8 +191,10 @@ const DEAL = {
   position: 0,
   is_late: true,
   days_late: 1,
-  created_at: '',
-  updated_at: '',
+  created_at: ADDED_AT,
+  updated_at: ADDED_AT,
+  created_by: 'Jane Smith',
+  updated_by: 'Jane Smith',
 };
 
 function renderDetail(route: string) {
@@ -350,6 +364,15 @@ describe('OrganizationDetailPage view', () => {
     expect(within(depot).getByText('Negotiation')).toBeInTheDocument();
     const second = within(deals).getByRole('link', { name: 'Second depot' }).closest('li')!;
     expect(within(second).queryByText(/Late/)).toBeNull();
+  });
+
+  it('says who added the record and who last changed it (R27)', async () => {
+    const changed = { updated_at: CHANGED_AT, updated_by: 'Sam Lee' };
+    stubFetch({ 'GET /organizations/2': { ...NORTHGATE, ...changed, contacts: [], deals: [] } });
+    renderDetail('/organizations/2');
+    const details = await screen.findByRole('region', { name: 'Details' });
+    expect(within(details).getByText('Added by Jane Smith on 20 Nov 2026')).toBeInTheDocument();
+    expect(within(details).getByText('Last changed by Sam Lee on 2 Dec 2026')).toBeInTheDocument();
   });
 
   it('shows None for the empty fields and says when there are no contacts or deals', async () => {

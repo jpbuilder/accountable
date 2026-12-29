@@ -1,5 +1,5 @@
 // Money, dates and timeline labels (R24, spec 4.8).
-// Amounts arrive in cents. Dates arrive as YYYY-MM-DD (local calendar dates). Timestamps arrive in
+// Amounts arrive in cents. Dates arrive as YYYY-MM-DD, in the team's time zone. Timestamps arrive in
 // UTC with a Z suffix and show in the computer's local time zone.
 
 export type Stage = 'new' | 'qualified' | 'proposal' | 'negotiation' | 'won' | 'lost';
@@ -120,8 +120,16 @@ export function isoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export function todayIso(now: Date = new Date()): string {
-  return isoDate(now);
+/** Today's date in the team's time zone, whatever zone this computer is in (R30). */
+export function todayIso(timezone: string, now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((item) => item.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export function addDays(iso: string, days: number): string {

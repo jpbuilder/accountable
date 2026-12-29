@@ -1,6 +1,6 @@
-"""The database file, the engine and table creation.
+"""The engines, the migrations and the write transaction.
 
-The path is ACCOUNTABLE_DB_PATH when it is set, otherwise data/accountable.db at the repo root.
+Development uses one SQLite file, and the built app uses the team's Postgres. The file's path is ACCOUNTABLE_DB_PATH when it is set, otherwise data/accountable.db at the repo root.
 """
 
 from __future__ import annotations
@@ -12,10 +12,29 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import URL, Connection, CursorResult, Engine, MetaData, create_engine
+from sqlalchemy import (
+    URL,
+    Connection,
+    CursorResult,
+    Engine,
+    MetaData,
+    NullPool,
+    create_engine,
+    func,
+    inspect,
+    make_url,
+    select,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DB_PATH = REPO_ROOT / "data" / "accountable.db"
+
+MIGRATIONS = Path(__file__).resolve().parent / "migrations"
+FIRST_MIGRATION = "0001"
+# What the first migration makes. A file from before the migrations has all of these already.
+FIRST_TABLES = frozenset(
+    {"organizations", "contacts", "deals", "activities", "stage_changes", "app_state"}
+)
 
 metadata = MetaData()
 
@@ -39,7 +58,30 @@ def make_engine(path: Path | None = None) -> Engine:
     return create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
 
 
+def make_postgres_engine(url: str) -> Engine:
+    """The team's database (spec 4.10). The connection is encrypted, whatever the address says."""
+    address = make_url(url).set(drivername="postgresql+psycopg")
+    # The two stronger choices also check who the server is, so an address that asks for one keeps it.
+    sslmode = address.query.get("sslmode")
+    if sslmode not in ("verify-ca", "verify-full"):
+        sslmode = "require"
+    return create_engine(
+        address,
+        # These win over the same names in the address.
+        connect_args={"sslmode": sslmode, "connect_timeout": 10},
+        # The database restarts, and drops connections left idle.
+        pool_pre_ping=True,
+        # Supabase's pooler allows 15 by default, and a deploy runs two copies of the app.
+        pool_size=5,
+        max_overflow=2,
+        # Without this, an error in the log would show the values of the record being saved.
+        hide_parameters=True,
+    )
+
+
 _write_lock = threading.Lock()
+# Any number will do, as long as every copy of the app uses the same one.
+POSTGRES_WRITE_LOCK = 20261123
 
 
 @contextmanager
@@ -49,10 +91,20 @@ def write_transaction(engine: Engine) -> Generator[Connection]:
     pysqlite starts SQLite's transaction only at the first INSERT, UPDATE or DELETE, so the reads
     before it, such as a column's order or a check that a contact exists, run outside it and can see
     another request's half-done work. Writes in this process therefore take turns, so each one reads
-    and writes as a whole. The app runs as one process (4.2). Starting SQLite's transaction early
-    with BEGIN IMMEDIATE would need raw SQL (decision 14).
+    and writes as a whole. Starting SQLite's transaction early with BEGIN IMMEDIATE would need raw
+    SQL (decision 14). On Postgres, writes take turns across every running copy of the app.
     """
-    with _write_lock, engine.begin() as conn:
+    with _write_lock, _transaction(engine) as conn:
+        yield conn
+
+
+@contextmanager
+def _transaction(engine: Engine) -> Generator[Connection]:
+    with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":
+            # Render runs the old and new versions together during a deploy, and a lock in one
+            # process can't hold back the other. Postgres lets go of this one with the transaction.
+            conn.execute(select(func.pg_advisory_xact_lock(POSTGRES_WRITE_LOCK)))
         yield conn
 
 
@@ -68,11 +120,42 @@ def inserted_id(result: CursorResult) -> int:
     return key[0]
 
 
-def create_tables(engine: Engine) -> None:
-    # Importing the tables module registers the CRM tables on the shared metadata.
-    from app.crm import tables  # noqa: F401
+def migrate(engine: Engine) -> None:
+    """Bring the database's tables up to date, keeping every record (spec 4.3).
 
-    metadata.create_all(engine)
+    It all happens in one transaction, so a migration that fails leaves the database as it was.
+    """
+    # Imported here because it is slow to load, and a reset that is refused never needs it.
+    from alembic import command
+    from alembic.config import Config
+
+    with _write_lock, _migration_connection(engine) as conn:
+        config = Config(attributes={"connection": conn})
+        # The config reads % as the start of a variable, so one in the path is doubled.
+        config.set_main_option("script_location", str(MIGRATIONS).replace("%", "%%"))
+        names = set(inspect(conn).get_table_names())
+        if "alembic_version" not in names and names >= FIRST_TABLES:
+            command.stamp(config, FIRST_MIGRATION)
+        command.upgrade(config, "head")
+
+
+@contextmanager
+def _migration_connection(engine: Engine) -> Generator[Connection]:
+    """A connection in a transaction that also covers changes to tables.
+
+    By default, pysqlite starts no transaction for CREATE and ALTER, so each would be saved at once.
+    With autocommit off, it does. The app's own connections keep the default, so SQLite gets an
+    engine of its own here.
+    """
+    if engine.dialect.name != "sqlite":
+        with _transaction(engine) as conn:
+            yield conn
+        return
+    own_engine = create_engine(
+        engine.url, connect_args={"autocommit": False, "timeout": 30}, poolclass=NullPool
+    )
+    with own_engine.begin() as conn:
+        yield conn
 
 
 def utc_timestamp(moment: datetime | None = None) -> str:

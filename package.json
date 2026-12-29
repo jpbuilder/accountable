@@ -2,16 +2,19 @@
   "name": "accountable",
   "private": true,
   "version": "0.1.0",
-  "description": "Accountable: a sales CRM for one person, running locally.",
+  "description": "Accountable: a sales CRM that a small team shares.",
   "workspaces": [
     "frontend"
   ],
   "scripts": {
     "prepare": "lefthook install",
     "dev": "concurrently --kill-others --names api,web --prefix-colors cyan,green \"npm:dev:api\" \"npm:dev:web\"",
-    "dev:api": "uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --reload-dir backend",
+    "dev:api": "node --env-file-if-exists=.env -e \"process.on('SIGINT',()=>{});require('child_process').spawn(process.argv.slice(1).join(' '),{shell:true,stdio:'inherit'}).on('close',c=>process.exit(c??1))\" \"uv run --directory backend python -m app.settings && uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --reload-dir backend\"",
     "dev:web": "npm run dev --workspace frontend",
-    "seed": "uv run --directory backend python -m app.crm.seed",
+    "dev:check": "node e2e/dev-check.mjs",
+    "build": "npm exec --workspace frontend -- vite build",
+    "start": "node --env-file-if-exists=.env -e \"process.on('SIGINT',()=>{});require('child_process').spawn(process.argv.slice(1).join(' '),{shell:true,stdio:'inherit'}).on('close',c=>process.exit(c??1))\" uv run --directory backend python -m app.serve",
+    "seed": "node --env-file-if-exists=.env -e \"process.on('SIGINT',()=>{});require('child_process').spawn(process.argv.slice(1).join(' '),{shell:true,stdio:'inherit'}).on('close',c=>process.exit(c??1))\" uv run --directory backend python -m app.crm.seed",
     "check": "npm run check:quick && npm run test:e2e",
     "check:quick": "npm run lint && npm run typecheck && npm run check:secrets && npm run test:web && npm run test:api",
     "format": "npm run format --workspace frontend && uv run ruff format backend && uv run ruff check --fix backend",

@@ -158,6 +158,7 @@ All rules are pure functions in `crm/rules.py`, with their own tests:
 - [activities.md](activities.md): follow-up windows and timeline order.
 - [dashboard.md](dashboard.md): the 12-month window and the funnel.
 - [sign-in.md](sign-in.md): names and initials.
+- [running.md](running.md): today in the team's time zone.
 
 ## 4.5 API
 
@@ -195,7 +196,7 @@ Data handling:
 - Each read is a TanStack Query call to `/api`. The search, filter and sort settings are part of the query key and the address, so each table keeps its own state.
 - After a write, the app refreshes every query that the write could change: lists, detail pages, the pipeline, the dashboard and the timelines. With at most 1,000 contacts, a full refresh is fast enough.
 - There is no React `<StrictMode>`: in development mode it renders everything twice.
-- `todayIso` in `format.ts` gives the browser today's date in the team's time zone, which `/api/me` supplies.
+- `todayIso` in `format.ts` gives the browser today's date in the team's time zone, which `/api/me` supplies. Until it answers, the deal form leaves the default close date blank, and the Pipeline shows "Loading…", so neither can show a wrong day. If the form is saved while the date is still blank, the server sets it.
 
 Shared pieces live in `ui/`: AppShell, with the sidebar and the top bar, which holds the search and the user menu; AddedBy, the line on the detail pages (R27); Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; ActivityForm, which the contact and deal pages both use; and Field, the labelled field with its error and the checks in 4.6, which all four record forms use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes. The line and bar charts use Recharts directly; the stacked pipeline bar and the funnel are sized blocks.
 
@@ -203,7 +204,7 @@ Shared pieces live in `ui/`: AppShell, with the sidebar and the top bar, which h
 
 - `crm/routes.py` is thin. It reads the request, calls a function in `records.py`, `activities.py`, `pipeline.py`, `dashboard.py` or `search.py`, and returns the response. It passes the signed-in person to each function that writes.
 - The domain modules hold the reads and writes, using SQLAlchemy Core. Each write is one transaction, inside `db.write_transaction`, so writes take turns: through a lock in the process on SQLite, and also through a Postgres advisory lock on the team's database. SQLite's BEGIN IMMEDIATE would do the same across processes, but it needs raw SQL (decision 14).
-- In the built app, `serve.py` serves the frontend's files. An address outside `/api` that isn't a file gets `index.html`, so a link to a record opens it. An unknown address under `/api` gets a 404 in JSON. The browser checks for a new `index.html` on every visit, and keeps the other files, whose names change with their contents.
+- In the built app, `serve.py` serves the frontend's files. An address outside `/api` that isn't a file gets `index.html` when the browser opens it as a page, so a link to a record opens it. A missing script or image gets a 404. An unknown address under `/api`, or a known one with the wrong method, gets a 404 in JSON. The browser checks for a new `index.html` on every visit, and keeps the other files, whose names change with their contents.
 - FastAPI's own documentation pages are turned off, as they need no sign-in.
 - Routes get today's date in the team's time zone from a FastAPI dependency, `get_today`. Tests replace it with a fixed date through `app.dependency_overrides`. The domain functions take the date as an argument.
 

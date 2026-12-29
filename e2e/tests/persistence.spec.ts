@@ -1,10 +1,9 @@
 // Criterion 2 (R18, R19): changes survive a refresh and a restart; the reset brings back the
 // sample data. These tests start servers of their own, on their own ports and database.
 import path from 'node:path';
-import { expect, repoRoot, rowNames, seed, startServers, test, type Servers } from '../fixtures';
+import { RESTART_PORTS, expect, repoRoot, rowNames, seed, startServers, test, type Servers } from '../fixtures';
 
 const DB = path.join(repoRoot, 'e2e', '.tmp', 'persistence.db');
-const PORTS = { apiPort: 8020, webPort: 5190 };
 
 let servers: Servers | null = null;
 
@@ -13,24 +12,25 @@ test.afterEach(async () => {
   servers = null;
 });
 
-test('changes survive a refresh and a restart, and the reset brings back the sample data', async ({ page }) => {
+test('changes survive a refresh and a restart, and the reset brings back the sample data', async ({ page, request }) => {
   test.setTimeout(180_000);
   seed(DB);
-  servers = await startServers({ ...PORTS, dbPath: DB });
+  servers = await startServers({ ...RESTART_PORTS, dbPath: DB });
   await page.goto(`${servers.baseURL}/organizations`);
   await page.getByRole('button', { name: 'Add organization' }).click();
   await page.getByRole('dialog', { name: 'Add organization' }).getByLabel('Name').fill('Kept After Restart');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(async () => (await rowNames(page)).includes('Kept After Restart')).toBe(true);
-  const firstDeal = (await (await page.request.get(`${servers.baseURL}/api/deals`)).json())[0];
-  await page.request.patch(`${servers.baseURL}/api/deals/${firstDeal.id}`, { data: { name: 'Renamed before restart' } });
+  const firstDeal = (await (await request.get(`${servers.baseURL}/api/deals`)).json())[0];
+  const renamed = await request.patch(`${servers.baseURL}/api/deals/${firstDeal.id}`, { data: { name: 'Renamed before restart' } });
+  expect(renamed.ok()).toBe(true);
 
   await page.reload();
   await expect.poll(async () => (await rowNames(page)).includes('Kept After Restart')).toBe(true);
 
   // Stop both servers, start them again on the same database.
   await servers.stop();
-  servers = await startServers({ ...PORTS, dbPath: DB });
+  servers = await startServers({ ...RESTART_PORTS, dbPath: DB });
   await page.goto(`${servers.baseURL}/organizations`);
   await expect.poll(async () => (await rowNames(page)).includes('Kept After Restart')).toBe(true);
   expect(await rowNames(page)).toHaveLength(21);

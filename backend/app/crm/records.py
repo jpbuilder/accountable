@@ -1,7 +1,7 @@
 """Organizations, contacts and deals: reads, writes, delete clean-up and the deal stage rules.
 
-Each write runs in one transaction (`write_transaction`). The stage rules in `apply_stage_change` are
-shared by the deal form (PATCH) and the pipeline move.
+Each write runs in one transaction, which also saves the person making it (`write_as`). The stage
+rules in `apply_stage_change` are shared by the deal form (PATCH) and the pipeline move.
 """
 
 from __future__ import annotations
@@ -24,7 +24,9 @@ from sqlalchemy import (
     update,
 )
 
+from app.auth import Person
 from app.crm import rules
+from app.crm.people import columns_with_names, write_as
 from app.crm.schemas import (
     ContactCreate,
     ContactUpdate,
@@ -34,7 +36,7 @@ from app.crm.schemas import (
     OrganizationUpdate,
 )
 from app.crm.tables import activities, contacts, deals, organizations, stage_changes
-from app.db import inserted_id, utc_timestamp, write_transaction
+from app.db import inserted_id, utc_timestamp
 
 NEW_DEAL_CLOSE_DAYS = 30
 
@@ -125,7 +127,7 @@ _deals_count = (
 
 
 def _organization_select() -> Select:
-    return select(organizations, _contacts_count, _deals_count)
+    return select(*columns_with_names(organizations), _contacts_count, _deals_count)
 
 
 def list_organizations(
@@ -176,27 +178,35 @@ def get_organization(engine: Engine, organization_id: int, today: date) -> dict:
         return result
 
 
-def create_organization(engine: Engine, data: OrganizationCreate) -> int:
+def create_organization(engine: Engine, person: Person, data: OrganizationCreate) -> int:
     now = utc_timestamp()
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         return inserted_id(
             conn.execute(
-                insert(organizations).values(**data.model_dump(), created_at=now, updated_at=now)
+                insert(organizations).values(
+                    **data.model_dump(),
+                    created_at=now,
+                    updated_at=now,
+                    created_by=person.id,
+                    updated_by=person.id,
+                )
             )
         )
 
 
-def update_organization(engine: Engine, organization_id: int, data: OrganizationUpdate) -> None:
+def update_organization(
+    engine: Engine, person: Person, organization_id: int, data: OrganizationUpdate
+) -> None:
     values = data.model_dump(exclude_unset=True)
     _required_fields_present(values, ("name",))
     _empty_text(values, ("website", "industry", "notes"))
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         _require(conn, organizations, organization_id, "Organization")
         if values:
             conn.execute(
                 update(organizations)
                 .where(organizations.c.id == organization_id)
-                .values(**values, updated_at=utc_timestamp())
+                .values(**values, updated_at=utc_timestamp(), updated_by=person.id)
             )
 
 
@@ -209,20 +219,20 @@ def organization_delete_impact(engine: Engine, organization_id: int) -> dict:
         }
 
 
-def delete_organization(engine: Engine, organization_id: int) -> None:
+def delete_organization(engine: Engine, person: Person, organization_id: int) -> None:
     """Its contacts and deals stay, with no organization (R8). One transaction."""
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         _require(conn, organizations, organization_id, "Organization")
         now = utc_timestamp()
         conn.execute(
             update(contacts)
             .where(contacts.c.organization_id == organization_id)
-            .values(organization_id=None, updated_at=now)
+            .values(organization_id=None, updated_at=now, updated_by=person.id)
         )
         conn.execute(
             update(deals)
             .where(deals.c.organization_id == organization_id)
-            .values(organization_id=None, updated_at=now)
+            .values(organization_id=None, updated_at=now, updated_by=person.id)
         )
         conn.execute(delete(organizations).where(organizations.c.id == organization_id))
 
@@ -235,7 +245,9 @@ def _count(conn: Connection, table, condition) -> int:
 
 
 def _contact_select() -> Select:
-    return select(contacts, organizations.c.name.label("organization_name")).select_from(
+    return select(
+        *columns_with_names(contacts), organizations.c.name.label("organization_name")
+    ).select_from(
         contacts.outerjoin(organizations, contacts.c.organization_id == organizations.c.id)
     )
 
@@ -296,22 +308,28 @@ def get_contact(engine: Engine, contact_id: int, today: date) -> dict:
         return result
 
 
-def create_contact(engine: Engine, data: ContactCreate) -> int:
+def create_contact(engine: Engine, person: Person, data: ContactCreate) -> int:
     now = utc_timestamp()
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         _check_link(conn, organizations, data.organization_id, "organization_id", "organization")
         return inserted_id(
             conn.execute(
-                insert(contacts).values(**data.model_dump(), created_at=now, updated_at=now)
+                insert(contacts).values(
+                    **data.model_dump(),
+                    created_at=now,
+                    updated_at=now,
+                    created_by=person.id,
+                    updated_by=person.id,
+                )
             )
         )
 
 
-def update_contact(engine: Engine, contact_id: int, data: ContactUpdate) -> None:
+def update_contact(engine: Engine, person: Person, contact_id: int, data: ContactUpdate) -> None:
     values = data.model_dump(exclude_unset=True)
     _required_fields_present(values, ("name", "status"))
     _empty_text(values, ("email", "phone", "job_title"))
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         _require(conn, contacts, contact_id, "Contact")
         if "organization_id" in values:
             _check_link(
@@ -321,7 +339,7 @@ def update_contact(engine: Engine, contact_id: int, data: ContactUpdate) -> None
             conn.execute(
                 update(contacts)
                 .where(contacts.c.id == contact_id)
-                .values(**values, updated_at=utc_timestamp())
+                .values(**values, updated_at=utc_timestamp(), updated_by=person.id)
             )
 
 
@@ -334,15 +352,15 @@ def contact_delete_impact(engine: Engine, contact_id: int) -> dict:
         }
 
 
-def delete_contact(engine: Engine, contact_id: int) -> None:
+def delete_contact(engine: Engine, person: Person, contact_id: int) -> None:
     """Its activities are deleted. Its deals stay, with no main contact (R8). One transaction."""
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         _require(conn, contacts, contact_id, "Contact")
         conn.execute(delete(activities).where(activities.c.contact_id == contact_id))
         conn.execute(
             update(deals)
             .where(deals.c.contact_id == contact_id)
-            .values(contact_id=None, updated_at=utc_timestamp())
+            .values(contact_id=None, updated_at=utc_timestamp(), updated_by=person.id)
         )
         conn.execute(delete(contacts).where(contacts.c.id == contact_id))
 
@@ -354,7 +372,7 @@ _deal_organizations = organizations.alias("deal_organizations")
 
 def _deal_select() -> Select:
     return select(
-        deals,
+        *columns_with_names(deals),
         _deal_organizations.c.name.label("organization_name"),
         contacts.c.name.label("contact_name"),
     ).select_from(
@@ -460,7 +478,7 @@ def bottom_position(conn: Connection, stage: str, exclude_deal_id: int | None = 
     return _count(conn, deals, condition)
 
 
-def insert_deal(conn: Connection, data: DealCreate, today: date) -> int:
+def insert_deal(conn: Connection, person: Person, data: DealCreate, today: date) -> int:
     """Add a deal at the bottom of its stage's column (R13, R14, R16, decision 15). No stage change entry.
 
     A deal added at Won or Lost follows R14 as a move there does: its close date is today unless the
@@ -477,7 +495,7 @@ def insert_deal(conn: Connection, data: DealCreate, today: date) -> int:
     )
     close_date = data.close_date or default_close
     if data.stage == "won":
-        promote_to_customer(conn, data.contact_id, now)
+        promote_to_customer(conn, person, data.contact_id, now)
     return inserted_id(
         conn.execute(
             insert(deals).values(
@@ -491,18 +509,21 @@ def insert_deal(conn: Connection, data: DealCreate, today: date) -> int:
                 position=bottom_position(conn, data.stage),
                 created_at=now,
                 updated_at=now,
+                created_by=person.id,
+                updated_by=person.id,
             )
         )
     )
 
 
-def create_deal(engine: Engine, data: DealCreate, today: date) -> int:
-    with write_transaction(engine) as conn:
-        return insert_deal(conn, data, today)
+def create_deal(engine: Engine, person: Person, data: DealCreate, today: date) -> int:
+    with write_as(engine, person) as conn:
+        return insert_deal(conn, person, data, today)
 
 
 def apply_stage_change(
     conn: Connection,
+    person: Person,
     deal: Mapping[str, Any],
     new_stage: str,
     today: date,
@@ -533,25 +554,33 @@ def apply_stage_change(
         )
     )
     if new_stage == "won":
-        promote_to_customer(conn, deal["contact_id"], now)
+        promote_to_customer(conn, person, deal["contact_id"], now)
     return values
 
 
-def promote_to_customer(conn: Connection, contact_id: int | None, now: str) -> None:
+def promote_to_customer(conn: Connection, person: Person, contact_id: int | None, now: str) -> None:
     """A won deal's main contact becomes a customer if it is a lead or qualified (R14)."""
     if contact_id is None:
         return
     conn.execute(
         update(contacts)
         .where(contacts.c.id == contact_id, contacts.c.status.in_(("lead", "qualified")))
-        .values(status="customer", updated_at=now)
+        .values(status="customer", updated_at=now, updated_by=person.id)
     )
 
 
-def renumber_column(conn: Connection, stage: str, ordered_ids: list[int]) -> None:
-    """Set positions from 0 with no gaps, in the order given (4.10)."""
-    for deal_id, position in rules.column_positions(ordered_ids).items():
-        conn.execute(update(deals).where(deals.c.id == deal_id).values(position=position))
+def renumber_column(conn: Connection, ordered_ids: list[int]) -> None:
+    """Set positions from 0 with no gaps, in the order given (4.10).
+
+    One UPDATE for the whole column, because the team's database is a trip across the network.
+    """
+    positions = rules.column_positions(ordered_ids)
+    if positions:
+        conn.execute(
+            update(deals)
+            .where(deals.c.id.in_(positions))
+            .values(position=case(positions, value=deals.c.id))
+        )
 
 
 def column_ids(conn: Connection, stage: str, exclude_deal_id: int | None = None) -> list[int]:
@@ -565,11 +594,13 @@ def column_ids(conn: Connection, stage: str, exclude_deal_id: int | None = None)
     )
 
 
-def update_deal(engine: Engine, deal_id: int, data: DealUpdate, today: date) -> None:
+def update_deal(
+    engine: Engine, person: Person, deal_id: int, data: DealUpdate, today: date
+) -> None:
     """Change some fields. A stage change follows R12 to R14 and puts the card at the bottom (4.10)."""
     values = data.model_dump(exclude_unset=True)
     _required_fields_present(values, ("name", "stage", "value_cents", "close_date", "probability"))
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         deal = _require(conn, deals, deal_id, "Deal")
         if "organization_id" in values:
             _check_link(
@@ -584,6 +615,7 @@ def update_deal(engine: Engine, deal_id: int, data: DealUpdate, today: date) -> 
             values.update(
                 apply_stage_change(
                     conn,
+                    person,
                     deal_after,
                     new_stage,
                     today,
@@ -598,15 +630,15 @@ def update_deal(engine: Engine, deal_id: int, data: DealUpdate, today: date) -> 
             old_column = None
             if new_stage == "won" and values.get("contact_id") not in (None, deal["contact_id"]):
                 # A won deal's new main contact is a customer too (R14).
-                promote_to_customer(conn, values["contact_id"], utc_timestamp())
+                promote_to_customer(conn, person, values["contact_id"], utc_timestamp())
         if values:
             conn.execute(
                 update(deals)
                 .where(deals.c.id == deal_id)
-                .values(**values, updated_at=utc_timestamp())
+                .values(**values, updated_at=utc_timestamp(), updated_by=person.id)
             )
         if old_column is not None:
-            renumber_column(conn, deal["stage"], old_column)
+            renumber_column(conn, old_column)
 
 
 def deal_delete_impact(engine: Engine, deal_id: int) -> dict:
@@ -618,11 +650,11 @@ def deal_delete_impact(engine: Engine, deal_id: int) -> dict:
         }
 
 
-def delete_deal(engine: Engine, deal_id: int) -> None:
+def delete_deal(engine: Engine, person: Person, deal_id: int) -> None:
     """Its activities and its stage changes are deleted (R8). The column is renumbered. One transaction."""
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         deal = _require(conn, deals, deal_id, "Deal")
         conn.execute(delete(activities).where(activities.c.deal_id == deal_id))
         conn.execute(delete(stage_changes).where(stage_changes.c.deal_id == deal_id))
         conn.execute(delete(deals).where(deals.c.id == deal_id))
-        renumber_column(conn, deal["stage"], column_ids(conn, deal["stage"]))
+        renumber_column(conn, column_ids(conn, deal["stage"]))

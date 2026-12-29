@@ -73,15 +73,16 @@ While it signs in, the button is off and says "Signing in…". After an error th
 ## 4.9 Frontend: sign-in and the user menu
 
 - `auth.ts` signs in and out through `@supabase/auth-js`. The browser sends the email and password straight to Supabase Auth, so they never reach Accountable's backend.
-- The browser learns the Supabase address and the publishable key from `GET /config.json`, which the backend serves without a sign-in. Both are public by design. The browser never holds any other key.
+- The browser learns the Supabase address and the publishable key from `GET /config.json`, which the backend serves without a sign-in. Both are public by design. The browser never holds any other key. If it doesn't load, the page tries three times over about three seconds, then shows the sign-in screen with the "Can't reach the sign-in service" message. Signing in tries again.
 - The library keeps the session in the browser's `localStorage` and renews the token before it runs out.
-- `api.ts` adds the token to every request. After a 401 it renews the token and tries once more. If that fails too, the app clears every stored query and shows the sign-in screen. A 503 shows a message and doesn't sign the person out.
+- `api.ts` adds the token to every request. After a 401 it renews the token and tries once more. If that fails too, the app clears every stored query and shows the sign-in screen. A 503 shows a message and doesn't sign the person out. Supabase being out of reach during the renewal is treated the same way.
 - The user menu's button sets `aria-expanded`. Escape or a click outside closes the menu. Escape returns focus to the button.
 
 ## 4.10 Backend: checking the token
 
 - `auth.py` checks the token's signature against the Supabase project's public keys, then its issuer, audience, expiry and role. It accepts only ES256 and RS256, and no anonymous sign-ins. The public keys are fetched from the project and kept for a few minutes.
-- The check is a dependency on the whole `/api` router, so a new route is closed until someone opens it on purpose. The health check is the only open route.
+- The backend keeps Supabase's public keys for a few minutes. It fetches them again at most every 30 seconds, and waits 5 seconds after a fetch that failed, so signed-out requests can't cause a fetch each. After Supabase changes its keys, a new one can take up to 30 seconds to work.
+- The check is a dependency on the whole `/api` router, so a new route is closed until someone opens it on purpose. The health check is the only open route under `/api`. Outside it, `/config.json` is open too. A signed-out request gets a 401 even when its body can't be read.
 - No setting turns sign-in off. The tests use the same check, against a stand-in for Supabase Auth (4.13).
 
 ## 5. Design decisions

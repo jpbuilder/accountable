@@ -1,4 +1,4 @@
-"""The six CRM tables (spec 4.3), in SQLAlchemy Core.
+"""The seven CRM tables (spec 4.3), in SQLAlchemy Core.
 
 Money is whole cents. Timestamps are UTC, stored as ISO 8601 text with a Z suffix, so they sort
 correctly as text. Close dates and follow-up dates are calendar dates.
@@ -9,6 +9,7 @@ The links are foreign keys with no cascade rules. Clean-up on delete is done in 
 from __future__ import annotations
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -44,6 +45,11 @@ def _choice(name: str, values: tuple[str, ...]) -> Enum:
     )
 
 
+def _person_column(name: str) -> Column:
+    """The id of a person, or empty for a record from before they were kept. Not a foreign key."""
+    return Column(name, String(64), nullable=True)
+
+
 organizations = Table(
     "organizations",
     metadata,
@@ -54,6 +60,8 @@ organizations = Table(
     Column("notes", Text, nullable=False, default=""),
     Column("created_at", String(32), nullable=False),
     Column("updated_at", String(32), nullable=False),
+    _person_column("created_by"),
+    _person_column("updated_by"),
 )
 
 contacts = Table(
@@ -68,6 +76,8 @@ contacts = Table(
     Column("status", _choice("contact_status", STATUSES), nullable=False, default="lead"),
     Column("created_at", String(32), nullable=False),
     Column("updated_at", String(32), nullable=False),
+    _person_column("created_by"),
+    _person_column("updated_by"),
     Index("ix_contacts_organization_id", "organization_id"),
 )
 
@@ -79,12 +89,15 @@ deals = Table(
     Column("organization_id", Integer, ForeignKey("organizations.id"), nullable=True),
     Column("contact_id", Integer, ForeignKey("contacts.id"), nullable=True),
     Column("stage", _choice("deal_stage", STAGES), nullable=False),
-    Column("value_cents", Integer, nullable=False),
+    # The largest value doesn't fit in Postgres's usual integer. SQLite's hold 64 bits already.
+    Column("value_cents", BigInteger().with_variant(Integer, "sqlite"), nullable=False),
     Column("probability", Integer, nullable=False),
     Column("close_date", Date, nullable=False),
     Column("position", Integer, nullable=False),
     Column("created_at", String(32), nullable=False),
     Column("updated_at", String(32), nullable=False),
+    _person_column("created_by"),
+    _person_column("updated_by"),
     Index("ix_deals_stage_position", "stage", "position"),
     Index("ix_deals_close_date", "close_date"),
     Index("ix_deals_organization_id", "organization_id"),
@@ -104,6 +117,8 @@ activities = Table(
     Column("is_done", Boolean, nullable=False, default=False),
     Column("created_at", String(32), nullable=False),
     Column("updated_at", String(32), nullable=False),
+    _person_column("created_by"),
+    _person_column("updated_by"),
     Index("ix_activities_contact_id", "contact_id"),
     Index("ix_activities_deal_id", "deal_id"),
     Index("ix_activities_follow_up_date", "follow_up_date"),
@@ -118,6 +133,14 @@ stage_changes = Table(
     Column("to_stage", _choice("to_stage", STAGES), nullable=False),
     Column("changed_at", String(32), nullable=False),
     Index("ix_stage_changes_deal_id", "deal_id"),
+)
+
+people = Table(
+    "people",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("email", Text, nullable=False),
+    Column("name", Text, nullable=False),
 )
 
 app_state = Table(

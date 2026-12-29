@@ -191,6 +191,45 @@ ol {
   transform: translateX(16px);
 }
 
+/* Sign-in (R26, spec 4.7): one panel in the middle of the page, with no sidebar or top bar. */
+
+.sign-in {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.sign-in-panel {
+  width: min(400px, 100%);
+}
+
+.sign-in-panel .wordmark {
+  padding: 0;
+  font-size: 30px;
+}
+
+.sign-in-panel h1 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 18px 0;
+}
+
+.sign-in-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sign-in-panel .form-error {
+  margin: 0;
+}
+
+.sign-in-panel .btn {
+  justify-content: center;
+  margin-top: 6px;
+}
+
 main.content {
   padding: 30px 40px 56px 14px;
   min-width: 0;
@@ -740,6 +779,17 @@ th[aria-sort='descending'] .sort-button {
 
 .notes-text {
   white-space: pre-wrap;
+}
+
+/* Who added a record and who last changed it (R27), on the detail pages and in timelines. */
+.added-by {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.fields + .added-by {
+  margin-top: 16px;
 }
 
 /* Timeline */

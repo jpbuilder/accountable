@@ -1,6 +1,9 @@
-// Routes, one table of paths (spec 4.9).
+// Routes, one table of paths (spec 4.9). Signed out, every address shows the sign-in screen (R26).
 
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router';
+import { onSessionEnd, useAuth } from './auth';
 import { AppShell } from './ui/AppShell';
 import { ContactDetailPage, ContactsPage } from './pages/Contacts';
 import { DashboardPage } from './pages/Dashboard';
@@ -8,6 +11,7 @@ import { DealDetailPage, DealsPage } from './pages/Deals';
 import { NotFoundPage } from './pages/NotFound';
 import { OrganizationDetailPage, OrganizationsPage } from './pages/Organizations';
 import { PipelinePage } from './pages/Pipeline';
+import { SignInPage } from './pages/SignIn';
 
 export const ROUTES = [
   { path: '/dashboard', element: <DashboardPage /> },
@@ -21,6 +25,20 @@ export const ROUTES = [
 ];
 
 export function App() {
+  const { status, notice } = useAuth();
+  const queryClient = useQueryClient();
+  // No record stays in the page's memory after signing out.
+  useEffect(() => onSessionEnd(() => queryClient.clear()), [queryClient]);
+
+  if (status === 'loading') {
+    return (
+      <main className="sign-in">
+        <p className="empty">Loading…</p>
+      </main>
+    );
+  }
+  // The address stays as it is, so signing in opens the page asked for.
+  if (status === 'out') return <SignInPage notice={notice} />;
   return (
     <Routes>
       <Route element={<AppShell />}>

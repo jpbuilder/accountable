@@ -99,3 +99,11 @@ def test_the_command_line(db_path):
     assert done.returncode == 0, done.stderr
     assert "Reset done" in done.stdout
     assert _count(db_path, deals) == 60
+
+
+def test_a_time_zone_that_cannot_be_used_stops_the_reset(db_path, monkeypatch):
+    monkeypatch.setenv("ACCOUNTABLE_TIMEZONE", "Mars/Base")
+    out = io.StringIO()
+    assert seed.main(["--yes"], stdout=out) == 1
+    assert "ACCOUNTABLE_TIMEZONE" in out.getvalue()
+    assert not db_path.exists()

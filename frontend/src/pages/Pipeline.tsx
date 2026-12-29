@@ -42,7 +42,7 @@ import {
 import { LiveRegion, useAnnouncement } from '@dnd-kit/accessibility';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { api, keys, type Board, type Deal, type PipelineColumn } from '../api';
+import { api, keys, useMe, type Board, type Deal, type PipelineColumn } from '../api';
 import {
   columnId,
   describeLocation,
@@ -130,6 +130,10 @@ export function makeAnnouncements(
 export function PipelinePage() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: keys.pipeline, queryFn: api.pipeline });
+  // A move works out the close date and the Late marker from the team's today (R14, R30), so the
+  // board waits for the team's time zone.
+  const me = useMe();
+  const timezone = me.data?.timezone;
   const [board, setBoardState] = useState<Board | null>(null);
   const boardRef = useRef<Board | null>(null);
   const snapshot = useRef<Board | null>(null);
@@ -175,7 +179,7 @@ export function PipelinePage() {
   const moveByKey = useCallback(
     (dealId: number, key: ArrowKey) => {
       const current = boardRef.current;
-      if (!current) return;
+      if (!current || !timezone) return;
       const target = keyboardTarget(current, dealId, key);
       const name = findDeal(current, dealId)?.name ?? 'The card';
       if (!target) {
@@ -184,13 +188,13 @@ export function PipelinePage() {
         return;
       }
       const next = moveCard(current, dealId, target.stage, target.index, {
-        today: todayIso(),
+        today: todayIso(timezone),
         original: original.current!,
       });
       setBoard(next);
       announce(`${name} is now in ${describeLocation(locate(next, dealId)!)}.`);
     },
-    [announce, setBoard],
+    [announce, setBoard, timezone],
   );
 
   // The getter and the announcements read the board through refs, so they are built when dnd-kit
@@ -259,7 +263,7 @@ export function PipelinePage() {
 
   function onDragOver({ active, over }: DragOverEvent) {
     const current = boardRef.current;
-    if (!over || !current || mode.current === 'keyboard') return;
+    if (!over || !current || !timezone || mode.current === 'keyboard') return;
     const from = locate(current, Number(active.id));
     const below =
       !!active.rect.current.translated &&
@@ -270,7 +274,7 @@ export function PipelinePage() {
     movedToNewColumn.current = true;
     setBoard(
       moveCard(current, Number(active.id), target.stage, target.index, {
-        today: todayIso(),
+        today: todayIso(timezone),
         original: original.current!,
       }),
     );
@@ -279,12 +283,12 @@ export function PipelinePage() {
   function onDragEnd({ active, over }: DragEndEvent) {
     const dealId = Number(active.id);
     let current = boardRef.current!;
-    if (over && mode.current === 'pointer') {
+    if (over && timezone && mode.current === 'pointer') {
       const target = projectedLocation(current, dealId, over.id);
       const from = locate(current, dealId);
       if (target && from && target.stage === from.stage && target.index !== from.index) {
         current = moveCard(current, dealId, target.stage, target.index, {
-          today: todayIso(),
+          today: todayIso(timezone),
           original: original.current!,
         });
         setBoard(current);
@@ -361,8 +365,11 @@ export function PipelinePage() {
 
   return (
     <Page title="Pipeline">
-      <Status loading={query.isPending && !board} error={query.error} />
-      {board && (
+      <Status
+        loading={(query.isPending && !board) || me.isPending}
+        error={query.error ?? (timezone ? null : me.error)}
+      />
+      {board && timezone && (
         <>
           <section className="panel totals" aria-label="Open deals, New to Negotiation">
             <div>

@@ -1,6 +1,7 @@
 """The pure rules in spec 4.4."""
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -197,3 +198,66 @@ def test_clamp_position():
     assert rules.clamp_position(2, 4) == 2
     assert rules.clamp_position(99, 4) == 4
     assert rules.clamp_position(0, 0) == 0
+
+
+@pytest.mark.parametrize(
+    ("email", "name"),
+    [
+        ("jane.smith@company.com", "Jane Smith"),
+        ("sam_lee@company.com", "Sam Lee"),
+        ("mary-ann.jones@company.com", "Mary Ann Jones"),
+        ("info@company.com", "Info"),
+        ("jane.smith+crm@company.com", "Jane Smith"),
+        ("jane+a.b+c@company.com", "Jane"),
+        ("..jane__smith-@company.com", "Jane Smith"),
+        ("JSmith@company.com", "JSmith"),
+        ("jane.o2@company.com", "Jane O2"),
+        ("élodie.martin@company.com", "Élodie Martin"),
+        # Nothing is left before the @, so the email is all there is to show.
+        ("+crm@company.com", "+crm@company.com"),
+        ("._-@company.com", "._-@company.com"),
+        ("", ""),
+    ],
+)
+def test_a_persons_name_comes_from_their_email(email, name):
+    assert rules.person_name(email) == name
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Jane Smith", "JS"),
+        ("Mary Ann Jones", "MJ"),
+        ("Info", "I"),
+        ("élodie martin", "ÉM"),
+        ("+crm@company.com", "+"),
+        ("", ""),
+    ],
+)
+def test_initials_are_the_first_and_last_words(name, expected):
+    assert rules.initials(name) == expected
+
+
+@pytest.mark.parametrize(
+    ("zone", "moment", "expected"),
+    [
+        # New York is five hours behind UTC in November, so its midnight is 05:00 UTC.
+        ("America/New_York", datetime(2026, 11, 24, 4, 59, 59, tzinfo=UTC), date(2026, 11, 23)),
+        ("America/New_York", datetime(2026, 11, 24, 5, 0, tzinfo=UTC), date(2026, 11, 24)),
+        # And four hours behind in summer.
+        ("America/New_York", datetime(2026, 7, 1, 3, 59, 59, tzinfo=UTC), date(2026, 6, 30)),
+        ("America/New_York", datetime(2026, 7, 1, 4, 0, tzinfo=UTC), date(2026, 7, 1)),
+        # Auckland is thirteen hours ahead in November.
+        ("Pacific/Auckland", datetime(2026, 11, 23, 10, 59, 59, tzinfo=UTC), date(2026, 11, 23)),
+        ("Pacific/Auckland", datetime(2026, 11, 23, 11, 0, tzinfo=UTC), date(2026, 11, 24)),
+    ],
+)
+def test_today_changes_at_midnight_in_the_teams_zone(zone, moment, expected):
+    assert rules.today_in(ZoneInfo(zone), moment) == expected
+
+
+def test_today_reads_the_clock_when_no_moment_is_given():
+    # These two zones are 25 hours apart, so their dates always differ, whatever the time is now.
+    ahead = rules.today_in(ZoneInfo("Pacific/Kiritimati"))
+    behind = rules.today_in(ZoneInfo("Pacific/Niue"))
+    assert ahead - behind in (timedelta(days=1), timedelta(days=2))

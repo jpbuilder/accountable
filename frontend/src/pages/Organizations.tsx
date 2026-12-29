@@ -13,6 +13,7 @@ import {
   type OrganizationImpact,
 } from '../api';
 import { formatDate, money, plural } from '../format';
+import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
 import {
@@ -207,6 +208,7 @@ export function OrganizationDetailPage() {
               {organization.notes || <span className="muted">None</span>}
             </dd>
           </dl>
+          <AddedBy record={organization} />
         </section>
         <div className="c7 stack-gap">
           <section className="panel" aria-labelledby="org-contacts">

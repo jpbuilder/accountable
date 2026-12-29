@@ -1,0 +1,34 @@
+# The team's app on Render (docs/specs/running.md, section 4.15): one web service on the free plan.
+# It holds no secret values.
+services:
+  - type: web
+    name: accountable
+    runtime: python
+    plan: free
+    # BEFORE THE MERGE, the owner chooses the region: the one nearest the Supabase project, from
+    # oregon, ohio, virginia, frankfurt or singapore. Render can't change it later. The value below
+    # isn't a region on purpose: with none, Render would quietly use oregon.
+    region: choose-before-the-merge
+    branch: main
+    # Deploys main only once CI passes.
+    autoDeployTrigger: checksPass
+    # The Python runtime has Node and npm too, and uv because uv.lock is here. --ignore-scripts
+    # leaves out the git hooks, which are for development.
+    buildCommand: uv sync --locked --no-dev && npm ci --include=dev --ignore-scripts && npm run build
+    startCommand: uv run --no-sync --directory backend python -m app.serve
+    healthCheckPath: /api/health
+    envVars:
+      # The same version that CI uses.
+      - key: NODE_VERSION
+        value: "26"
+      # BEFORE THE MERGE, the owner checks the team's time zone, by its standard name. The app doesn't
+      # start without one.
+      - key: ACCOUNTABLE_TIMEZONE
+        value: ""
+      # Render asks for these three when the service is created. They are never written here.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

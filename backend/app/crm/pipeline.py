@@ -10,11 +10,13 @@ from datetime import date
 
 from sqlalchemy import Engine, update
 
+from app.auth import Person
 from app.crm import records, rules
+from app.crm.people import write_as
 from app.crm.records import NotFound
 from app.crm.schemas import PipelineMove
 from app.crm.tables import deals
-from app.db import utc_timestamp, write_transaction
+from app.db import utc_timestamp
 
 
 def _totals(rows: list[dict]) -> dict:
@@ -40,12 +42,13 @@ def get_board(engine: Engine, today: date) -> dict:
     return {"columns": columns, "open_totals": _totals(open_rows)}
 
 
-def move_deal(engine: Engine, move: PipelineMove, today: date) -> None:
+def move_deal(engine: Engine, person: Person, move: PipelineMove, today: date) -> None:
     """Move a card to a stage and a place, in one transaction (4.10).
 
-    Across columns the stage rules apply (R12 to R14). Within a column only the place changes.
+    Across columns the stage rules apply (R12 to R14). Within a column only the place changes, which
+    counts as a change by nobody (R27).
     """
-    with write_transaction(engine) as conn:
+    with write_as(engine, person) as conn:
         deal = (
             conn.execute(records.deal_select().where(deals.c.id == move.deal_id)).mappings().first()
         )
@@ -54,7 +57,7 @@ def move_deal(engine: Engine, move: PipelineMove, today: date) -> None:
         old_stage = deal["stage"]
         values: dict = {}
         if move.stage != old_stage:
-            values = records.apply_stage_change(conn, deal, move.stage, today)
+            values = records.apply_stage_change(conn, person, deal, move.stage, today)
 
         old_column = records.column_ids(conn, old_stage, exclude_deal_id=deal["id"])
         target = old_column if move.stage == old_stage else records.column_ids(conn, move.stage)
@@ -64,8 +67,8 @@ def move_deal(engine: Engine, move: PipelineMove, today: date) -> None:
             conn.execute(
                 update(deals)
                 .where(deals.c.id == deal["id"])
-                .values(**values, updated_at=utc_timestamp())
+                .values(**values, updated_at=utc_timestamp(), updated_by=person.id)
             )
         if move.stage != old_stage:
-            records.renumber_column(conn, old_stage, old_column)
-        records.renumber_column(conn, move.stage, target)
+            records.renumber_column(conn, old_column)
+        records.renumber_column(conn, target)

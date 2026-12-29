@@ -74,7 +74,7 @@ End-to-end journeys, in `e2e/tests/`. Every test starts signed in, unless it is 
 
 **Speed of the unit tests.** Every Vitest and pytest test takes under one second on the developer's computer, as CI runs on a much slower machine.
 
-The end-to-end run starts its own backend and frontend, on ports 8010 and 5180, and the stand-in on 8030. It sets `ACCOUNTABLE_DB_PATH` to `e2e/.tmp/test.db`, rebuilds that database with the sample data, and then runs. The restart test starts a second pair on ports 8020 and 5190, with `e2e/.tmp/persistence.db`. The real `data/accountable.db` and the team's database are never touched.
+The end-to-end run starts its own backend and frontend, on ports 8010 and 5180, and the stand-in on 8030. It sets `ACCOUNTABLE_DB_PATH` to `e2e/.tmp/test.db`, rebuilds that database with the sample data, and then runs. The restart test starts a second pair on ports 8020 and 5190, with `e2e/.tmp/persistence.db`. The built app's test uses port 8040, with `e2e/.tmp/built-app.db`. `npm run dev:check` uses ports 5200, 8050 and 8051, with `e2e/.tmp/dev-check.db`. The real `data/accountable.db` and the team's database are never touched.
 
 ## 5. Design decisions
 

@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { deleteFromDetailPage, renderWithProviders, stubFetch } from '../test/render';
 import { ContactDetailPage, ContactForm, ContactsPage, contactImpactText } from './Contacts';
 
+// Local times, because the dates on a detail page show in the computer's own time zone (R27).
+const ADDED_AT = new Date(2026, 10, 20, 9, 40).toISOString();
+const CHANGED_AT = new Date(2026, 11, 2, 9, 40).toISOString();
+
 describe('ContactForm', () => {
   it('starts a new contact as a lead', () => {
     stubFetch({ 'GET /organizations': [] });
@@ -64,8 +68,10 @@ describe('ContactDetailPage', () => {
         organization_id: null,
         organization_name: null,
         status: 'lead',
-        created_at: '',
-        updated_at: '',
+        created_at: ADDED_AT,
+        updated_at: ADDED_AT,
+        created_by: 'Jane Smith',
+        updated_by: 'Jane Smith',
         organization: null,
         deals: [],
       },
@@ -92,8 +98,10 @@ describe('editing a contact', () => {
           organization_id: null,
           organization_name: null,
           status: 'lead' as const,
-          created_at: '',
-          updated_at: '',
+          created_at: ADDED_AT,
+          updated_at: ADDED_AT,
+          created_by: 'Jane Smith',
+          updated_by: 'Jane Smith',
         }}
         onClose={vi.fn()}
       />,
@@ -114,8 +122,10 @@ const PRIYA = {
   organization_id: 4,
   organization_name: 'Northgate Logistics',
   status: 'qualified' as const,
-  created_at: '',
-  updated_at: '',
+  created_at: ADDED_AT,
+  updated_at: ADDED_AT,
+  created_by: 'Jane Smith',
+  updated_by: 'Jane Smith',
 };
 
 const TOMAS = {
@@ -145,8 +155,10 @@ const DEAL = {
   position: 0,
   is_late: true,
   days_late: 9,
-  created_at: '',
-  updated_at: '',
+  created_at: ADDED_AT,
+  updated_at: ADDED_AT,
+  created_by: 'Jane Smith',
+  updated_by: 'Jane Smith',
 };
 
 function renderDetail(route: string) {
@@ -316,6 +328,15 @@ describe('ContactDetailPage view', () => {
     expect(within(depot).getByText('Proposal')).toBeInTheDocument();
     const second = within(deals).getByRole('link', { name: 'Second depot' }).closest('li')!;
     expect(within(second).queryByText(/Late/)).toBeNull();
+  });
+
+  it('says who added the record and who last changed it (R27)', async () => {
+    const changed = { updated_at: CHANGED_AT, updated_by: 'Sam Lee' };
+    stubFetch({ 'GET /contacts/3': { ...PRIYA, ...changed, organization: null, deals: [] } });
+    renderDetail('/contacts/3');
+    const details = await screen.findByRole('region', { name: 'Details' });
+    expect(within(details).getByText('Added by Jane Smith on 20 Nov 2026')).toBeInTheDocument();
+    expect(within(details).getByText('Last changed by Sam Lee on 2 Dec 2026')).toBeInTheDocument();
   });
 
   it('shows None for the empty fields and says when there are no deals', async () => {

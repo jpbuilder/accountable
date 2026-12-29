@@ -16,6 +16,7 @@ import {
   parseAmount,
   percent,
   toLocalInput,
+  todayIso,
   usualProbability,
 } from './format';
 
@@ -111,6 +112,18 @@ describe('dates and times (R24)', () => {
     const local = new Date(2026, 10, 23, 9, 40);
     expect(toLocalInput(local)).toBe('2026-11-23T09:40');
     expect(fromLocalInput('2026-11-23T09:40')).toBe(local.toISOString().replace('.000Z', 'Z'));
+  });
+
+  it("gives today in the team's time zone, not the computer's (R30)", () => {
+    // Two zones on different days at this moment, so the computer's own day can't pass for both.
+    const now = new Date('2026-11-23T10:30:00Z');
+    expect(todayIso('Pacific/Pago_Pago', now)).toBe('2026-11-22');
+    expect(todayIso('Pacific/Kiritimati', now)).toBe('2026-11-24');
+  });
+
+  it("changes today at midnight in the team's time zone, across a new year", () => {
+    expect(todayIso('America/New_York', new Date('2027-01-01T04:59:59Z'))).toBe('2026-12-31');
+    expect(todayIso('America/New_York', new Date('2027-01-01T05:00:00Z'))).toBe('2027-01-01');
   });
 
   it('labels chart months', () => {

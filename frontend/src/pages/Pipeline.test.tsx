@@ -5,7 +5,7 @@ import type { Active, Over } from '@dnd-kit/core';
 import type { Board, Deal } from '../api';
 import { withTotals } from '../board';
 import { STAGES, STAGE_LABELS, type Stage } from '../format';
-import { renderWithProviders, stubFetch } from '../test/render';
+import { ME, renderWithProviders, stubFetch } from '../test/render';
 import { PipelinePage, makeAnnouncements, makeCoordinateGetter } from './Pipeline';
 
 function deal(id: number, name: string, stage: Stage, extra: Partial<Deal> = {}): Deal {
@@ -26,6 +26,8 @@ function deal(id: number, name: string, stage: Stage, extra: Partial<Deal> = {})
     days_late: 0,
     created_at: '',
     updated_at: '',
+    created_by: 'Jane Smith',
+    updated_by: 'Jane Smith',
     ...extra,
   };
 }
@@ -66,6 +68,8 @@ describe('Pipeline page (R15, R16)', () => {
     ).toBeInTheDocument();
     const proposal = screen.getByRole('list', { name: 'Proposal deals' });
     expect(within(proposal).getByText('Late, 21 days')).toBeInTheDocument();
+    // A card doesn't show a person (R27).
+    expect(proposal).not.toHaveTextContent('Jane Smith');
   });
 
   it('shows the open totals and each column’s totals', async () => {
@@ -177,7 +181,7 @@ function moveServer(start: Board = START) {
           });
         });
       }
-      const body = input.startsWith('/api/pipeline') ? server.board : [];
+      const body = input === '/api/me' ? ME : input.startsWith('/api/pipeline') ? server.board : [];
       return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
     }),
   );
@@ -329,6 +333,72 @@ describe('more keyboard moves on the page', () => {
     await moves[0].reply(500);
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe("the team's day, when the computer's is different (R30)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Two zones on different days at this moment, so the computer's own day can't pass for both.
+  it.each([
+    ['Pacific/Pago_Pago', '22 Nov 2026', null],
+    ['Pacific/Kiritimati', '24 Nov 2026', 'Late, 1 day'],
+  ])('in %s, a move to Won closes on %s', async (timezone, day, late) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-23T10:30:00Z') });
+    const user = userEvent.setup();
+    const closing = deal(1, 'Alpha', 'negotiation', { close_date: '2026-11-23' });
+    const start = withTotals(
+      STAGES.map((stage) => ({
+        stage,
+        totals: { count: 0, value_cents: 0, expected_revenue_cents: 0 },
+        deals: stage === 'negotiation' ? [closing] : [],
+      })),
+    );
+    stubFetch({ 'GET /me': { ...ME, timezone }, 'GET /pipeline': start });
+    renderWithProviders(<PipelinePage />);
+    await screen.findByRole('button', { name: 'Move Alpha' });
+    await pickUp(user, 'Alpha');
+    await press(user, 'ArrowRight');
+    expect(screen.getByRole('list', { name: 'Won deals' })).toHaveTextContent(day);
+    // Back past its own column to an open one, where the Late marker is worked out again.
+    await press(user, 'ArrowLeft');
+    await press(user, 'ArrowLeft');
+    const proposal = screen.getByRole('list', { name: 'Proposal deals' });
+    expect(proposal).toHaveTextContent('23 Nov 2026');
+    if (late) expect(proposal).toHaveTextContent(late);
+    else expect(proposal).not.toHaveTextContent('Late');
+    await press(user, 'Escape');
+  });
+
+  it('shows no cards to move until the time zone is known', async () => {
+    let answer = () => {};
+    const zone = new Promise<void>((resolve) => (answer = resolve));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (input === '/api/me') await zone;
+        return new Response(JSON.stringify(input === '/api/me' ? ME : START), { status: 200 });
+      }),
+    );
+    renderWithProviders(<PipelinePage />);
+    await settle();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move Alpha' })).toBeNull();
+    answer();
+    expect(await screen.findByRole('button', { name: 'Move Alpha' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('says so when the time zone did not load', async () => {
+    stubFetch({
+      'GET /me': () => ({ status: 500, body: { detail: 'Error' } }),
+      'GET /pipeline': START,
+    });
+    renderWithProviders(<PipelinePage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('This did not load.');
+    expect(screen.queryByRole('button', { name: 'Move Alpha' })).toBeNull();
   });
 });
 

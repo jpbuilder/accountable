@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "Accountable backend: FastAPI and SQLite."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic",
     "fastapi",
+    "psycopg[binary]",
     "pydantic",
+    "pyjwt[crypto]",
     "sqlalchemy",
     "uvicorn",
 ]

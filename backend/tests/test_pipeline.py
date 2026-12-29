@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from tests.helpers import make_contact, make_deal
+from tests.tokens import JANE
 
 
 def _column(board, stage):
@@ -239,7 +240,7 @@ def test_two_moves_at_the_same_moment_keep_every_column_in_order(
     def move(deal_id, stage, position):
         try:
             pipeline.move_deal(
-                engine, PipelineMove(deal_id=deal_id, stage=stage, position=position), today
+                engine, JANE, PipelineMove(deal_id=deal_id, stage=stage, position=position), today
             )
         except Exception as error:  # noqa: BLE001 - reported below
             errors.append(error)

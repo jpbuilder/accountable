@@ -42,6 +42,7 @@ The dialog gives the counts, for example "Its 4 contacts and 3 deals stay." The 
 | Value | Required. From $0 to $100,000,000, with at most two decimal places. |
 | Probability | Whole number from 0 to 100. |
 | Close date, follow-up date | A real calendar date. |
+| Any text field, and the search text | No null character, a hidden one that a paste can bring in. Postgres can't store it. |
 | Activity date and time | A real date and time ("Enter a real date and time."), not later than now. |
 | Stage, status, activity type | One of the listed values only. |
 

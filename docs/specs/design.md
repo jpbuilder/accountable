@@ -16,7 +16,7 @@ Navigation, the page frame, floating panels, fonts, colours, tone, formats and a
 - Form errors appear next to the field and are announced.
 - Colour is never the only signal. Each stage has a name. A late deal has the word Late. A status has a word.
 
-**R24. Formats.** Amounts show a dollar sign and thousands separators, for example $12,500. Column headings and chart titles that show amounts also say USD. Dates show as 23 Nov 2026. Times show in the time zone of the person's own computer, while "today" follows the team's (R30).
+**R24. Formats.** Amounts show a dollar sign and thousands separators, for example $12,500. Column headings and chart titles that show amounts also say USD. Dates show as 23 Nov 2026. Times, and the dates in "Added by" and "Last changed by" (R27), show in the time zone of the person's own computer, while "today" follows the team's (R30).
 
 ## 4.7 Screens
 

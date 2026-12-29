@@ -36,7 +36,7 @@ There are two ways to run the app. Which one is started decides the database, so
 | Frontend | Vite | FastAPI serves the built files from `frontend/dist` |
 | Address | `http://localhost:5173` | `http://localhost:8000`, or the onrender.com address |
 
-- Startup brings the database's tables up to date with the migrations (4.3). Then, if `app_state` has no `sample_data_loaded` flag, it loads the sample data and sets the flag. Two copies of the app starting together take turns, so the sample data loads once.
+- Startup brings the database's tables up to date with the migrations (4.3). Then, if `app_state` has no `sample_data_loaded` flag, it loads the sample data and sets the flag. On Postgres, two copies of the app starting together take turns, so the sample data loads once.
 - The built app says which database host it uses when it starts, and never the password.
 - In development, the database path is the value of `ACCOUNTABLE_DB_PATH` if set, or `data/accountable.db` at the repo root. `?` and `%` in the path are part of the file name. Tests and end-to-end runs set their own path. `db.py` reads it.
 - In development, the ports are 8000 and 5173 unless `ACCOUNTABLE_API_PORT` and `ACCOUNTABLE_WEB_PORT` are set. The frontend's proxy reads both. The end-to-end run sets them so it never meets `npm run dev`. The built app uses `PORT`, which Render sets, or 8000.
@@ -65,9 +65,9 @@ Settings are environment variables. On this computer they live in `.env`, which 
 | Setting | What it is | Development | The built app |
 |---|---|---|---|
 | `SUPABASE_URL` | The Supabase project's address | Needed | Needed |
-| `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, which is public by design | Needed | Needed |
+| `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, which starts with `sb_publishable_` and is public by design. Any other key is refused, so a secret key can't reach the browser | Needed | Needed |
 | `DATABASE_URL` | The team's Postgres database: the address of Supabase's session pooler, as Render can't use the direct one | Ignored | Needed |
-| `ACCOUNTABLE_TIMEZONE` | The team's time zone, by its standard name, such as `America/New_York` | This computer's, unless set | Needed |
+| `ACCOUNTABLE_TIMEZONE` | The team's time zone, by its standard name, such as `America/New_York` | This computer's, unless set. Needed on Windows, where Python can't tell the zone's standard name | Needed |
 
 The app stops at startup when a setting it needs is missing or can't be used. The message names the setting and never shows its value.
 

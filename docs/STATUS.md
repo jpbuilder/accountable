@@ -10,15 +10,26 @@ First time only, in the repo folder:
 npm install
 ```
 
+Then copy `.env.example` to a new file named `.env`, and fill in the Supabase address and publishable key. The app doesn't start without them. On Windows, fill in the time zone too.
+
 Start the app:
 
 ```
 npm run dev
 ```
 
-Then open http://localhost:5173. It lands on the Dashboard. The first start creates `data/accountable.db` and fills it with the sample data. Stop with Ctrl+C. Changes are kept between starts.
+Then open http://localhost:5173. Sign in with an account that the owner added in Supabase, and it lands on the Dashboard. The first start creates `data/accountable.db` and fills it with the sample data. Stop with Ctrl+C. Changes are kept between starts.
 
-Reset the data to the sample data:
+Run the team's app on this computer, on the team's real records in Supabase. This needs all four settings in `.env`:
+
+```
+npm run build
+npm start
+```
+
+Then open http://localhost:8000. Its first start on an empty database creates the tables and loads the sample data.
+
+Reset the data on this computer to the sample data:
 
 ```
 npm run seed
@@ -34,7 +45,7 @@ npm run check
 
 `npm run check:quick` skips the end-to-end tests. `npm run format` fixes the formatting. `npm test` runs only the tests (Vitest, pytest, then Playwright in the installed Chrome).
 
-The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 and 5190 for the restart test) and use databases in `e2e/.tmp/`, so they never touch `data/accountable.db` and can run while `npm run dev` is running.
+The end-to-end tests start their own servers on ports 8010 and 5180 (8020 and 5190 for the restart test, and 8040 for the built app). They sign in against a stand-in for Supabase on port 8030. They use databases in `e2e/.tmp/`, so they never touch `data/accountable.db` and can run while `npm run dev` is running.
 
 ## Done so far
 
@@ -104,6 +115,7 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (and 8020 an
 - Quicker CI, 28 Dec 2026, on the `subagents` branch: `.github/workflows/ci.yml` runs `npm run check:quick` instead of `npm run check`, so CI leaves out the end-to-end tests (spec 4.12). The Playwright report upload, which only the end-to-end tests needed, is gone, and the job's timeout is down from 30 to 15 minutes. The end-to-end tests now run only in `npm run check` on the developer's computer, before each merge (`AGENTS.md`).
 - Spec split, 28 Dec 2026, on the `multi-user` branch: `docs/spec.md` is now a short summary with an index, and the detail is in one file per product area in `docs/specs/`. The text was moved, not rewritten, and the R, section and decision numbers are unchanged. `AGENTS.md` and `docs/REVIEW.md` now cover the area files.
 - Spec for sign-in, search and the user menu, 28 Dec 2026, on the `multi-user` branch: `docs/spec.md` and the area files describe the product with this change, before it is built. New area files: `sign-in.md` and `search.md`. New requirements R26 to R32, sections 4.14 and 4.15, decisions 25 to 33 and criteria 10 to 14. No code has changed yet, so "How to run Accountable" above still describes the app as it is.
+- Phase 1 of the `multi-user` plan, 28 Dec 2026: sign-in and the database. Everyone signs in, every record says who added and last changed it, and "today" follows the team's time zone. The tables come from migrations, and an existing local file keeps its records. The built app, the Postgres engine and `render.yaml` are ready. `npm run check` passes, also with false settings in the shell: Vitest 328, pytest 564 at 98% coverage, Playwright 88 with 4 screenshot tests skipped. The backend was also tried on a scratch Postgres 14 on this computer. The built app was checked against Supabase on 28 Dec 2026: the first start made the tables and loaded the sample data, a second start loaded nothing, and one of each kind of record was added, changed and deleted, including a $100,000,000 deal. A card moved by keyboard stayed after a reload; moving one with the mouse wasn't confirmed there. That check found that `npm start`, `npm run dev` and `npm run seed` never received the settings file's values, because `node --run` ignores `--env-file`. They now start the command from Node itself, with tests in `test_settings.py`. Still to do: the owner turns off the project's data API, which is on but has no access to the records. There is no Sign out button until Phase 3. `render.yaml` needs its region and time zone before the merge.
 
 ## Decisions made during the build
 

@@ -27,8 +27,8 @@ ActivityType = Literal["note", "call", "email"]
 Order = Literal["asc", "desc"]
 
 MAX_VALUE_CENTS = 100_000_000 * 100  # $100,000,000
-# SQLite's largest integer. No record id can be larger, and a larger number cannot be stored.
-MAX_ID = 2**63 - 1
+# The largest id Postgres can give a record. It refuses to look for a larger one.
+MAX_ID = 2**31 - 1
 EMAIL_SHAPE = re.compile(r"^[^@\s]+@[^@\s]+$")
 
 
@@ -38,8 +38,16 @@ def _error(message: str) -> PydanticCustomError:
     return PydanticCustomError("invalid", "{message}", {"message": message})
 
 
+def _check_storable(value: str) -> str:
+    # Postgres can't hold a null character, in a record or in a search. SQLite can.
+    if "\0" in value:
+        raise _error("This text has a hidden character that can't be used. Type it again.")
+    return value
+
+
 def _trim(value: object) -> object:
-    return value.strip() if isinstance(value, str) else value
+    """The first step for every text field."""
+    return _check_storable(value).strip() if isinstance(value, str) else value
 
 
 def _required_text(limit: int, empty_message: str):
@@ -108,9 +116,13 @@ Email = Annotated[str, BeforeValidator(_none_to_empty), AfterValidator(_check_em
 Description = Annotated[
     str, BeforeValidator(_trim), AfterValidator(_required_text(2000, "Enter a description."))
 ]
+# The text in a search box. It has no limit, because it is never saved.
+SearchText = Annotated[str, AfterValidator(_check_storable)]
 ValueCents = Annotated[StrictInt, AfterValidator(_check_value_cents)]
 Probability = Annotated[StrictInt, AfterValidator(_check_probability)]
 OccurredAt = Annotated[datetime, AfterValidator(_check_not_future)]
+# Who added or last changed a record, by name. None shows as "Not recorded" (R27).
+PersonName = str | None
 RecordId = Annotated[StrictInt, Field(ge=1, le=MAX_ID)]
 
 
@@ -145,6 +157,8 @@ class OrganizationRow(BaseModel):
     deals_count: int
     created_at: str
     updated_at: str
+    created_by: PersonName
+    updated_by: PersonName
 
 
 class Link(BaseModel):
@@ -184,6 +198,8 @@ class ContactRow(BaseModel):
     status: StatusName
     created_at: str
     updated_at: str
+    created_by: PersonName
+    updated_by: PersonName
 
 
 class ContactLink(Link):
@@ -230,6 +246,8 @@ class DealRow(BaseModel):
     days_late: int
     created_at: str
     updated_at: str
+    created_by: PersonName
+    updated_by: PersonName
 
 
 class OrganizationDetail(OrganizationRow):
@@ -294,6 +312,8 @@ class Activity(BaseModel):
     is_done: bool
     created_at: str
     updated_at: str
+    created_by: PersonName
+    updated_by: PersonName
 
 
 class TimelineEntry(BaseModel):

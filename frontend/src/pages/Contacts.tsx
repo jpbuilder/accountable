@@ -20,6 +20,7 @@ import {
   plural,
   type Status as ContactStatus,
 } from '../format';
+import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
 import {
@@ -255,6 +256,7 @@ export function ContactDetailPage() {
               <dt>Status</dt>
               <dd>{STATUS_LABELS[contact.status]}</dd>
             </dl>
+            <AddedBy record={contact} />
           </section>
           <section className="panel" aria-labelledby="contact-deals">
             <h2 id="contact-deals">Deals</h2>

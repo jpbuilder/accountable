@@ -18,6 +18,8 @@ function activity(overrides: Partial<Activity> = {}): Activity {
     is_done: false,
     created_at: '2026-11-23T09:40:00Z',
     updated_at: '2026-11-23T09:40:00Z',
+    created_by: 'Jane Smith',
+    updated_by: 'Jane Smith',
     ...overrides,
   };
 }
@@ -80,6 +82,30 @@ describe('Timeline (R11)', () => {
     );
     // A stage change has no Edit or Delete.
     expect(within(items[1]).queryByRole('button')).toBeNull();
+  });
+
+  it('says who added an activity, and who last changed it once it has been changed (R27)', () => {
+    const changed = activity({
+      id: 12,
+      updated_at: '2026-11-24T10:00:00Z',
+      updated_by: 'Sam Lee',
+    });
+    const old = activity({ id: 13, created_by: null, updated_by: null });
+    renderTimeline([
+      CALL,
+      { ...CALL, id: 12, activity: changed },
+      { ...CALL, id: 13, activity: old },
+      MOVE,
+    ]);
+    const items = screen.getAllByRole('listitem');
+    // The entry has its own time, so these lines have no date.
+    expect(within(items[0]).getByText('Added by Jane Smith')).toBeInTheDocument();
+    expect(items[0]).not.toHaveTextContent('Last changed');
+    expect(within(items[1]).getByText('Added by Jane Smith')).toBeInTheDocument();
+    expect(within(items[1]).getByText('Last changed by Sam Lee')).toBeInTheDocument();
+    expect(within(items[2]).getByText('Not recorded')).toBeInTheDocument();
+    // A stage change doesn't show a person.
+    expect(items[3]).not.toHaveTextContent(/Added by|Last changed|Not recorded/);
   });
 
   it('names each activity in its Edit and Delete buttons, shortening a long description', async () => {

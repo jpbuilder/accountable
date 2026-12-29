@@ -1,7 +1,7 @@
 // Criterion 5 (R9 to R12): activities and stage changes in the timelines, newest first; a
 // follow-up shows on the Dashboard until it is marked done.
-import { type Page } from '@playwright/test';
-import { expect, test } from '../fixtures';
+import { type APIRequestContext, type Page } from '@playwright/test';
+import { JANE, SAM, expect, test } from '../fixtures';
 
 async function logActivity(page: Page, type: 'Note' | 'Call' | 'Email', description: string, followUp?: string) {
   await page.getByRole('button', { name: 'Log activity' }).click();
@@ -24,14 +24,14 @@ function inDays(days: number) {
 }
 
 /** A contact with a deal in New, both from the sample data. */
-async function contactWithDeal(page: Page) {
-  const deals = await (await page.request.get('/api/deals?stage=new')).json();
+async function contactWithDeal(request: APIRequestContext) {
+  const deals = await (await request.get('/api/deals?stage=new')).json();
   const deal = deals.find((item: { contact_id: number | null }) => item.contact_id !== null);
   return { deal, contactId: deal.contact_id as number };
 }
 
-test('log a note, call and email on a contact; the timeline shows them newest first', async ({ page }) => {
-  const { contactId } = await contactWithDeal(page);
+test('log a note, call and email on a contact; the timeline shows them newest first', async ({ page, request }) => {
+  const { contactId } = await contactWithDeal(request);
   await page.goto(`/contacts/${contactId}`);
   await logActivity(page, 'Note', 'First, a note');
   await logActivity(page, 'Call', 'Second, a call');
@@ -43,8 +43,8 @@ test('log a note, call and email on a contact; the timeline shows them newest fi
   await expect(entries.nth(2)).toContainText('Note added');
 });
 
-test('log activities on a deal, then a stage change shows at the top of its timeline and its contact’s', async ({ page }) => {
-  const { deal, contactId } = await contactWithDeal(page);
+test('log activities on a deal, then a stage change shows at the top of its timeline and its contact’s', async ({ page, request }) => {
+  const { deal, contactId } = await contactWithDeal(request);
   await page.goto(`/deals/${deal.id}`);
   await logActivity(page, 'Call', 'Called about the quote');
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -66,8 +66,8 @@ test('log activities on a deal, then a stage change shows at the top of its time
   await expect(timeline(page)).not.toContainText('Called about the quote');
 });
 
-test('edit and delete an activity', async ({ page }) => {
-  const { contactId } = await contactWithDeal(page);
+test('edit and delete an activity', async ({ page, request }) => {
+  const { contactId } = await contactWithDeal(request);
   await page.goto(`/contacts/${contactId}`);
   await logActivity(page, 'Note', 'Typo in this note');
   await page.getByRole('button', { name: 'Edit activity: Typo in this note' }).click();
@@ -82,8 +82,32 @@ test('edit and delete an activity', async ({ page }) => {
   await expect(timeline(page)).not.toContainText('Fixed note');
 });
 
-test('a follow-up shows on the Dashboard until it is marked done', async ({ page }) => {
-  const { contactId } = await contactWithDeal(page);
+test('an activity shows who added it, and who last changed it once someone has', async ({ page, request, samPage }) => {
+  const { contactId } = await contactWithDeal(request);
+  await page.goto(`/contacts/${contactId}`);
+  await logActivity(page, 'Note', 'Written by Jane');
+  const added = timeline(page).locator('li', { hasText: 'Written by Jane' });
+  await expect(added).toContainText(`Added by ${JANE.name}`);
+  await expect(added).not.toContainText('Last changed by');
+
+  await samPage.goto(`/contacts/${contactId}`);
+  await samPage.getByRole('button', { name: 'Edit activity: Written by Jane' }).click();
+  const form = samPage.getByRole('dialog', { name: 'Edit activity' });
+  await form.getByLabel('Description').fill('Corrected by Sam');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(form).toBeHidden();
+
+  // Both people see it.
+  await page.reload();
+  for (const reader of [samPage, page]) {
+    const changed = timeline(reader).locator('li', { hasText: 'Corrected by Sam' });
+    await expect(changed).toContainText(`Added by ${JANE.name}`);
+    await expect(changed).toContainText(`Last changed by ${SAM.name}`);
+  }
+});
+
+test('a follow-up shows on the Dashboard until it is marked done', async ({ page, request }) => {
+  const { contactId } = await contactWithDeal(request);
   await page.goto(`/contacts/${contactId}`);
   await logActivity(page, 'Call', 'Ring back about the pilot', inDays(2));
   await expect(timeline(page).locator('li').first()).toContainText('Follow up by');
@@ -103,8 +127,8 @@ test('a follow-up shows on the Dashboard until it is marked done', async ({ page
   await expect(entry.getByRole('checkbox', { name: 'Done' })).toBeChecked();
 });
 
-test('a follow-up more than seven days ahead is not on the Dashboard', async ({ page }) => {
-  const { contactId } = await contactWithDeal(page);
+test('a follow-up more than seven days ahead is not on the Dashboard', async ({ page, request }) => {
+  const { contactId } = await contactWithDeal(request);
   await page.goto(`/contacts/${contactId}`);
   await logActivity(page, 'Note', 'Far-off follow-up', inDays(8));
   await page.goto('/dashboard');
