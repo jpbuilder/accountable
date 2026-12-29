@@ -4,9 +4,9 @@ The deal record, late deals, probability, and what Won and Lost do. Part of [the
 
 ## Requirements
 
-**R6. Deals.** Fields: name (required), organization (optional), main contact (optional), stage (required), value in US dollars (required), probability of close (0% to 100%, see R13) and close date (required). The table shows name, organization, main contact, stage, value, probability, expected revenue and close date. A filter above the table shows all deals or one stage. The default sort is by close date, soonest first. The detail page shows every field, the linked organization and main contact, the timeline (R11) and a Log activity button.
+**R6. Deals.** Fields: name (required), organization (optional), main contact (optional), stage (required), value in US dollars (required), probability of close (0% to 100%, see R13) and close date (required). The table shows name, organization, main contact, stage, value, probability, expected revenue and close date. A filter above the table shows all deals or one stage. The default sort is by close date, soonest first. The detail page shows every field, the linked organization and main contact, the timeline (R11), a Log activity button, and who added the deal and who last changed it (R27).
 
-A deal is **late** when its stage is open (New, Qualified, Proposal or Negotiation) and its close date is before today. A late deal shows a Late marker with the number of days late. The marker appears in the table, on the detail page and on the pipeline card (R16).
+A deal is **late** when its stage is open (New, Qualified, Proposal or Negotiation) and its close date is before today, in the team's time zone (R30). A late deal shows a Late marker with the number of days late. The marker appears in the table, on the detail page and on the pipeline card (R16).
 
 ### Probability and the Won stage
 
@@ -29,13 +29,13 @@ A deal is **late** when its stage is open (New, Qualified, Proposal or Negotiati
 **R14. Won deals and close dates.**
 
 - When a deal moves to Won, its main contact becomes a customer if the contact is a lead or qualified. A customer stays a customer. This applies to a drag and to the edit form.
-- When a deal moves to Won or Lost, its close date becomes today, unless the same save sets a close date.
+- When a deal moves to Won or Lost, its close date becomes today, in the team's time zone (R30), unless the same save sets a close date.
 - A deal added straight into Won or Lost follows the same rules: its close date is today unless the save sets one, and at Won its main contact becomes a customer. When a won deal gets a new main contact, that contact becomes a customer too.
 - A deal counts as won in the month of its close date.
 
 ## 4.3 Data model
 
-**deals**: id, name, organization_id (optional), contact_id (optional), stage (new, qualified, proposal, negotiation, won or lost), value_cents (zero or more), probability (whole number from 0 to 100), close_date, position (place in the stage's column, from 0), created_at, updated_at
+**deals**: id, name, organization_id (optional), contact_id (optional), stage (new, qualified, proposal, negotiation, won or lost), value_cents (zero or more), probability (whole number from 0 to 100), close_date, position (place in the stage's column, from 0), created_at, updated_at, created_by, updated_by
 
 ## 4.4 Rules
 
@@ -56,7 +56,7 @@ A deal is **late** when its stage is open (New, Qualified, Proposal or Negotiati
 
 ## 4.7 Screens
 
-**Deals**: search, the stage filter, Add deal and the table. The detail page has the name as heading, a stage label, the Late marker if late, the fields with links to the organization and the main contact, the Timeline with a Log activity button, and Edit and Delete.
+**Deals**: search, the stage filter, Add deal and the table. The detail page has the name as heading, a stage label, the Late marker if late, the fields with links to the organization and the main contact, the line that says who added it (R27) under them, the Timeline with a Log activity button, and Edit and Delete.
 
 ## 4.10 Backend: changing a deal's stage
 

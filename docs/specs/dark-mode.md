@@ -1,16 +1,17 @@
-# Dark mode
+# Theme and dark mode
 
-The switch, the dark colours and how the choice is kept. Part of [the spec](../spec.md), which has the index.
+The theme choice, the dark colours and how the choice is kept. Part of [the spec](../spec.md), which has the index.
 
 ## Requirements
 
-**R25. Dark mode.** A switch labelled "Dark mode" sits at the foot of the sidebar, so it is on every page. It turns dark mode on and off at once, with no reload.
+**R25. Theme.** The user menu (R29) has three themes: Light, Dark and System. Choosing one applies it at once, with no reload.
 
-- Light mode is the default. Light mode looks exactly as it did before dark mode was added, apart from the switch.
-- The choice is kept in this browser and survives a reload and a restart of the app. Another browser, or a browser whose saved choice is cleared, starts in light mode.
-- Dark mode covers every section, every page and every part of a page: the sidebar, tables, pills, the pipeline board, the charts, dialogs, forms and messages.
+- Light is the default.
+- System follows the device's own light or dark setting, and changes with it while the app is open.
+- The choice is kept in this browser and survives a reload, a restart of the app and signing out. The sign-in screen uses it too. Another browser, or a browser whose saved choice is cleared, starts in light mode. Two people who share a browser share its theme.
+- Dark mode covers every section, every page and every part of a page: the sidebar, tables, pills, the pipeline board, the charts, dialogs, forms, messages, the top bar, the user menu, the search results and the sign-in screen.
 - Text in dark mode meets the same contrast rules as light mode (4.8). Focus stays visible.
-- The page opens in the saved mode straight away, with no flash of the other mode.
+- The page opens in the right mode straight away, with no flash of the other mode.
 
 ## 4.8 Visual design
 
@@ -22,7 +23,7 @@ The brand gives the page and panel colours and Sea Mist as the ink. The other da
 
 | Token | Light | Dark | Used for in dark mode | Contrast in dark mode |
 |---|---|---|---|---|
-| Page | `#F0F4F5` | `#04232E` | Page background, pipeline lanes | Ink 11.2:1 |
+| Page | `#F0F4F5` | `#04232E` | Page background, top bar, pipeline lanes | Ink 11.2:1 |
 | Panel | `#FFFFFF` | `#000000` | Panels, cards, tables, dialogs, the sidebar | Ink 14.4:1 |
 | Ink | `#073B4C` | `#CDD8DB` | Text and headings | 14.4:1, 11.2:1 on Page |
 | Ink 2 | `#3D5E68` | `#8FA6AD` | Secondary text | 8.2:1, 6.4:1 on Page |
@@ -32,8 +33,9 @@ The brand gives the page and panel colours and Sea Mist as the ink. The other da
 | Cerulean ink | `#0E7090` | `#5BC0E3` | Checkboxes and radio buttons. In light mode it is Cerulean dark | 10.1:1 |
 | Late text | `#B3173F` | `#FF8FA8` | Late label text, field and form errors, failure messages, the invalid-field ring | 7.6:1 on Late tint |
 | Late tint | `#FBE3EA` | `#3D0F1C` | Late label background | |
+| Floating panel | `#FFFFFF` | `#12333E` | The user menu and search results. In light mode it has a soft shadow | Ink 9.2:1, Ink 2 5.2:1 |
 | Mist tint | `#E6EEF0` | `#12333E` | Row hover, filter tab hover, quiet fills | Ink 9.2:1, Ink 2 5.2:1 |
-| Strong fill | `#073B4C` | `#CDD8DB` | Current sidebar link, chosen filter tab, skip link, chart tooltip | Its text, 12:1 light (white), 8.3:1 dark (Midnight) |
+| Strong fill | `#073B4C` | `#CDD8DB` | Current sidebar link, chosen filter tab, highlighted search result, skip link, chart tooltip | Its text, 12:1 light (white), 8.3:1 dark (Midnight) |
 | Won | `#073B4C` | `#2C7D96` | Won stage: pill, bar, funnel | White text 4.7:1. 4.5:1 against Panel, 3.5:1 against Page |
 | Gridline | `#CDD8DB` | `#24444F` | Chart gridlines | Decorative |
 | Backdrop | `rgba(7, 59, 76, 0.45)` | `rgba(0, 0, 0, 0.7)` | Behind an open dialog | |
@@ -53,20 +55,20 @@ Rules that follow:
 - The Strong fill swaps: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
 - The page sets the CSS `color-scheme` to match the mode, so Chrome's own parts (scrollbars, date and time pickers, the checkbox and select controls) follow it too.
 
-**The Dark mode switch** (R25)
+**The theme choice** (R25)
 
-- A `<button role="switch">` with the visible label "Dark mode" and `aria-checked` set to the current mode. It sits at the foot of the sidebar panel, under the five links. Space and Enter toggle it, as for any button.
-- The track is Sea Mist when off and Sea Green when on, with a Midnight knob, so it has the same look in both modes. The word "Dark mode" is always shown, so colour is not the only signal (R21).
-- It has the usual focus ring.
+- A group of three radio buttons in the user menu, labelled "Theme": Light, Dark and System. The arrow keys move between them, as in any radio group.
+- They use Cerulean ink, as other radio buttons do, and have the usual focus ring.
 
 ## 4.9 Frontend structure
 
-Dark mode (R25):
+Theme (R25):
 
-- `theme.ts` reads and saves the choice. It is kept in the browser's `localStorage` under the key `accountable-theme`, as `light` or `dark`. A missing or unknown value means light. If `localStorage` cannot be read or written, the switch still works until the page is closed, and nothing is shown as an error.
-- A small script in `index.html`, before the app loads, reads the saved choice and sets `data-theme` on `<html>`. The page then opens in the right mode with no flash of light mode (R25). It is the only script in `index.html` besides the app's entry point.
-- The switch sets or removes `data-theme`, saves the choice and tells the Dashboard charts to read their colours again (4.8). Nothing else in the app knows the mode.
-- Nothing is sent to the backend. The backend and the API do not change.
+- `theme.ts` reads and saves the choice. It is kept in the browser's `localStorage` under the key `accountable-theme`, as `light`, `dark` or `system`. A missing or unknown value means light. If `localStorage` cannot be read or written, the choice still works until the page is closed, and nothing is shown as an error.
+- A small script in `index.html`, before the app loads, reads the saved choice, and the device's setting when the choice is System, and sets `data-theme` on `<html>`. The page then opens in the right mode with no flash of light mode (R25). It is the only script in `index.html` besides the app's entry point.
+- With System, `theme.ts` listens for a change to the device's setting (`prefers-color-scheme`) and applies it. With Light or Dark it ignores the device.
+- Choosing a theme sets or removes `data-theme`, saves the choice and tells the Dashboard charts to read their colours again (4.8). Nothing else in the app knows the mode.
+- Nothing about the theme is sent to the backend.
 
 ## 5. Design decisions
 
@@ -74,4 +76,4 @@ Dark mode (R25):
 
 23\. **Dark mode lives in the tokens.** Both modes give values to the same tokens in `tokens.css`, switched by `data-theme` on `<html>`. Components use tokens only, so a colour changes in one place and no component checks the mode. The charts read the tokens too (4.8).
 
-24\. **The choice is kept in the browser.** `localStorage` needs no backend change and fits one person on one computer. A choice kept on the server, for several people or several browsers, waits for sign-in. Following the computer's own dark mode setting is not built: light stays the default until the person chooses.
+24\. **The choice is kept in the browser.** The page can then open in the right mode before anyone has signed in, with no flash. The cost is that the choice doesn't follow a person to another browser. Light stays the default until the person chooses; System is there for anyone who wants to follow the device.

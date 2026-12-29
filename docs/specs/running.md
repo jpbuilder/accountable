@@ -1,20 +1,24 @@
 # Running and data
 
-Starting the app, the sample data, saving, reset, speed and platform. Part of [the spec](../spec.md), which has the index.
+Starting the app, on this computer and on the web, the settings, the sample data, saving, reset, the team's time zone, speed and platform. Part of [the spec](../spec.md), which has the index.
 
 ## Requirements
 
-**R1. One command starts the app.** `npm run dev` starts the backend and the frontend. It works the same on Mac, Linux and Windows. The first-time setup steps are in [STATUS.md](../STATUS.md). The app opens at `http://localhost:5173` and lands on the Dashboard.
+**R1. One command starts the app.** `npm run dev` starts the backend and the frontend. It works the same on Mac, Linux and Windows. The first-time setup steps, which include the sign-in settings (4.14), are in [STATUS.md](../STATUS.md). The app opens at `http://localhost:5173`, asks the person to sign in (R26) and lands on the Dashboard. If a setting it needs is missing, it stops and names the setting.
 
-**R3. Sample data on first start.** When the database is new, the app loads the sample data (4.11). Every section then has records to look at.
+**R3. Sample data on first start.** When the database is new, the app loads the sample data (4.11). Every section then has records to look at. This is true of the local file and of the team's database.
 
 **R18. Changes are kept.** Each change is saved as soon as the person saves it. Changes are still there after a browser refresh and after the app restarts. Sample data loads only when the database is new. Deleting records does not bring the sample data back.
 
-**R19. Reset.** `npm run seed` replaces all data with the sample data. It asks the person to confirm first. `npm run seed -- --yes` skips the question.
+**R19. Reset.** `npm run seed` replaces all data in the local file with the sample data. It asks the person to confirm first. `npm run seed -- --yes` skips the question. It never touches the team's database, whatever the settings say.
 
-**R22. Speed and capacity.** Each screen shows its main content within one second on a laptop with the sample data. The app handles up to 500 deals and 1,000 contacts at the same speed.
+**R22. Speed and capacity.** Each screen shows its main content within one second on a laptop with the sample data. The app handles up to 500 deals and 1,000 contacts at the same speed. On the web, this applies once the app is awake: on Render's free plan it sleeps after 15 minutes without a visit, and the next visit takes about a minute.
 
-**R23. Platform, offline and currency.** The app runs in Google Chrome on Mac, Linux and Windows. Other browsers are not supported. It needs no internet connection. The fonts ship with the app, and the app makes no request to any other host. All money is in US dollars.
+**R23. Platform, connection and currency.** The app is used in Google Chrome on Mac, Linux and Windows. Other browsers are not supported. It needs an internet connection, for Supabase. The fonts ship with the app, and the browser makes no request to any host but the app's own and the Supabase project's. All money is in US dollars.
+
+**R30. One time zone for the team.** The whole team shares one time zone, kept in a setting (4.14). It decides what "today" is, wherever the server or the person is: for late deals, follow-ups, the Dashboard's months, the default close dates and the close date set at Won or Lost. Times of day still show in each person's own time zone (R24).
+
+**R32. The team's app on the web.** The team opens Accountable at its onrender.com address, over HTTPS, and shares one set of records. The same built app can be run on this computer with `npm start`, where it opens the team's records too.
 
 ## 4.3 Data model
 
@@ -22,13 +26,24 @@ Starting the app, the sample data, saving, reset, speed and platform. Part of [t
 
 ## 4.10 Startup, database path and ports
 
-- Startup (`main.py`) creates any missing tables. Then, if `app_state` has no `sample_data_loaded` flag, it loads the sample data and sets the flag.
-- The database path is the value of `ACCOUNTABLE_DB_PATH` if set, or `data/accountable.db` at the repo root. `?` and `%` in the path are part of the file name. Tests and end-to-end runs set their own path. `db.py` reads it.
-- The ports are 8000 and 5173 unless `ACCOUNTABLE_API_PORT` and `ACCOUNTABLE_WEB_PORT` are set. The frontend's proxy reads both. The end-to-end run sets them so it never meets `npm run dev`.
+There are two ways to run the app. Which one is started decides the database, so no setting can point development at the team's records.
+
+| | Development | The built app |
+|---|---|---|
+| Started by | `npm run dev` | `npm start` on this computer; `render.yaml` on Render |
+| Entry point | `app.main` | `app.serve` |
+| Database | The local SQLite file, even when `DATABASE_URL` is set | Postgres on Supabase, from `DATABASE_URL` |
+| Frontend | Vite | FastAPI serves the built files from `frontend/dist` |
+| Address | `http://localhost:5173` | `http://localhost:8000`, or the onrender.com address |
+
+- Startup brings the database's tables up to date with the migrations (4.3). Then, if `app_state` has no `sample_data_loaded` flag, it loads the sample data and sets the flag. Two copies of the app starting together take turns, so the sample data loads once.
+- The built app says which database host it uses when it starts, and never the password.
+- In development, the database path is the value of `ACCOUNTABLE_DB_PATH` if set, or `data/accountable.db` at the repo root. `?` and `%` in the path are part of the file name. Tests and end-to-end runs set their own path. `db.py` reads it.
+- In development, the ports are 8000 and 5173 unless `ACCOUNTABLE_API_PORT` and `ACCOUNTABLE_WEB_PORT` are set. The frontend's proxy reads both. The end-to-end run sets them so it never meets `npm run dev`. The built app uses `PORT`, which Render sets, or 8000.
 
 ## 4.11 Sample data
 
-The sample data is generated with a fixed random seed, so every run gives the same records. Dates are set relative to the day the data loads, so the app always looks current. All names are invented.
+The sample data is generated with a fixed random seed, so every run gives the same records. Dates are set relative to the day the data loads, in the team's time zone, so the app always looks current. All names are invented. Every record is added by "Sample data" (R27).
 
 - 20 organizations in six industries: software, manufacturing, retail, healthcare, logistics and professional services.
 - 55 contacts: 15 leads, 10 qualified and 30 customers. 5 contacts have no organization.
@@ -43,10 +58,36 @@ The sample data is generated with a fixed random seed, so every run gives the sa
 
 Reset (R19) replaces all of this. A larger profile, with 500 deals and 1,000 contacts, is used for the capacity tests (R22). It is available as `npm run seed -- --yes --profile large`.
 
+## 4.14 Settings
+
+Settings are environment variables. On this computer they live in `.env`, which git ignores and only the owner edits. The npm scripts read it; the tests don't. `.env.example` lists the names with no values. On Render, the Supabase ones are entered in its dashboard and the time zone is in `render.yaml` (4.15).
+
+| Setting | What it is | Development | The built app |
+|---|---|---|---|
+| `SUPABASE_URL` | The Supabase project's address | Needed | Needed |
+| `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, which is public by design | Needed | Needed |
+| `DATABASE_URL` | The team's Postgres database: the address of Supabase's session pooler, as Render can't use the direct one | Ignored | Needed |
+| `ACCOUNTABLE_TIMEZONE` | The team's time zone, by its standard name, such as `America/New_York` | This computer's, unless set | Needed |
+
+The app stops at startup when a setting it needs is missing or can't be used. The message names the setting and never shows its value.
+
+## 4.15 The team's app on Render
+
+- `render.yaml` describes one web service on the free plan. FastAPI serves the built frontend and the API from one address.
+- Render deploys `main` once CI passes. It builds the frontend, installs the Python packages, then starts `app.serve`. The migrations run at startup.
+- The three Supabase settings are entered in Render's dashboard. `render.yaml` names them and holds no value for them. The time zone is written in the file.
+- Render checks `/api/health` before it sends visitors to a new version. The old version runs until then.
+- In Supabase, sign-up is turned off (R26), and so is the project's own data API, which Accountable doesn't use. Only the backend reaches the database.
+- The free plans have limits. Render's app sleeps (R22), and Supabase pauses a project left unused for about a week until the owner resumes it.
+
 ## 5. Design decisions
 
 11\. **Sample data dates are relative** to the day the data loads.
 
 12\. **Reset asks for confirmation.** `--yes` skips the question.
 
-13\. **Development mode serves the app.** Vite (port 5173) serves the frontend and FastAPI (port 8000) serves the backend. There is no production build.
+13\. **Two ways to run, chosen by the command.** In development, Vite (port 5173) serves the frontend and FastAPI (port 8000) serves the backend, on local data. The built app is one FastAPI server on the team's data. The command decides, not a setting, so a value in `.env` can't send test records to the team.
+
+29\. **One time zone for the team.** A deal is late for everyone at the same moment, and the Dashboard's months are the same for everyone. The server's own clock is on UTC, which would change the day in the middle of an American evening.
+
+30\. **The free plans are enough for a small team.** The cost is the wait after a quiet spell (R22). Moving to a paid plan changes `render.yaml`, not the app.

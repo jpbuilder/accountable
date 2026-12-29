@@ -14,7 +14,7 @@ The figures, the charts, the pipeline visual and the funnel. Part of [the spec](
 - The follow-ups panel (R10).
 - The recent activity list (R11).
 
-The backend works out every figure from the data, so the figures always match the records.
+The backend works out every figure from the data, so the figures always match the records. They cover the whole team's records. The months are calendar months in the team's time zone (R30).
 
 ## 4.4 Rules
 

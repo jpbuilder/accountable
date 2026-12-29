@@ -19,6 +19,7 @@ The board, moving cards, and the totals. Part of [the spec](../spec.md), which h
 - The board header shows the same figures for the open deals only (New to Negotiation).
 - The totals and expected revenue change as soon as a card moves.
 - Late deals show the Late marker on their cards (R6).
+- Another person's changes show when the board next loads: on a visit, a reload, a move, or coming back to the browser tab.
 
 ## 4.5 API
 
@@ -44,10 +45,11 @@ Pipeline move (`POST /api/pipeline/move`), in one transaction:
 2. If the stage changes:
    - set the probability with `probability_after_stage_change` (R13);
    - if the target is Won or Lost, set the close date to today (R14);
+   - set who last changed the deal (R27);
    - add a stage change row (R12);
    - if the target is Won, make the main contact a customer when it is a lead or qualified (R14).
 3. Remove the card from its old column. Renumber the old column's positions from 0.
-4. Insert the card into the target column at `position`, clamped to the column's range. Renumber the target column's positions from 0.
+4. Insert the card into the target column at `position`, clamped to the column's range. Renumber the target column's positions from 0. Each column is renumbered in one statement, so a long column doesn't mean many trips to the database.
 5. Return the whole board.
 
 A move within the same column runs steps 3 and 4 only.

@@ -8,7 +8,7 @@ Tables, search and sort, forms, validation and deleting, for organizations, cont
 
 **R7. Every table has the same tools.** Organizations, Contacts and Deals each have:
 
-- A search box. It matches the record's name. Contacts also match on email. Contacts and deals also match on the organization's name.
+- A search box. It matches the record's name. Contacts also match on email. Contacts and deals also match on the organization's name. Upper and lower case don't matter. The search in the top bar is separate (R31).
 - Sortable column headings. Click a heading to sort by it; click again to reverse the order. The heading tells screen readers the current direction (`aria-sort`).
 - An Add button above the table: Add organization, Add contact or Add deal.
 - Edit and Delete on each row. Each button names its record, for example "Edit Northgate Logistics".
@@ -27,7 +27,7 @@ Forms open in a dialog. The Organizations and Contacts tables sort by name by de
 | Deal | Its activities and its stage changes are deleted. |
 | Activity | Only the activity is deleted. |
 
-The dialog gives the counts, for example "Its 4 contacts and 3 deals stay." The `delete-impact` endpoint supplies the counts (4.5). After a delete, focus goes to the start of the page's content. A delete from a record's own detail page goes back to the list.
+The dialog gives the counts, for example "Its 4 contacts and 3 deals stay." The `delete-impact` endpoint supplies the counts (4.5). After a delete, focus goes to the start of the page's content. A delete from a record's own detail page goes back to the list. The records that stay count as last changed by the person who deleted (R27).
 
 ## 4.6 Validation
 
@@ -67,6 +67,8 @@ Clean-up on delete (R8), done in the same transaction as the delete:
 - Organization: set `organization_id` to null on its contacts and deals. Then delete the organization.
 - Contact: delete the activities with that `contact_id`. Set `contact_id` to null on its deals. Then delete the contact.
 - Deal: delete the activities with that `deal_id` and the stage changes with that `deal_id`. Then delete the deal.
+
+Each record that loses a link has its `updated_at` and `updated_by` set.
 
 ## 5. Design decisions
 
