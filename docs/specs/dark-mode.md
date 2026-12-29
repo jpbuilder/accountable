@@ -68,6 +68,7 @@ Theme (R25):
 - A small script in `index.html`, before the app loads, reads the saved choice, and the device's setting when the choice is System, and sets `data-theme` on `<html>`. The page then opens in the right mode with no flash of light mode (R25). It is the only script in `index.html` besides the app's entry point.
 - With System, `theme.ts` listens for a change to the device's setting (`prefers-color-scheme`) and applies it. With Light or Dark it ignores the device.
 - Choosing a theme sets or removes `data-theme`, saves the choice and tells the Dashboard charts to read their colours again (4.8). Nothing else in the app knows the mode.
+- A choice applies in the tab where it was made. Another open tab takes it up at its next reload.
 - Nothing about the theme is sent to the backend.
 
 ## 5. Design decisions

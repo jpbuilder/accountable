@@ -63,7 +63,7 @@ A person removed in Supabase keeps their row, so their records still show their 
 
 While it signs in, the button is off and says "Signing in…". After an error the email stays, and the password field is cleared and takes focus.
 
-**User menu**: the button opens a floating panel (4.8) under itself. From the top: the name, the email, a group of radio buttons labelled "Theme" with Light, Dark and System, and a Sign out button. Choosing a theme applies it at once and leaves the menu open.
+**User menu**: the button opens a floating panel (4.8) under itself. From the top: the name, the email, a group of radio buttons labelled "Theme" with Light, Dark and System, and a Sign out button. Choosing a theme applies it at once and leaves the menu open. Until the name has loaded, the button shows a person icon and is called "Your menu", and the panel says "Loading…", or "Your name did not load." if it failed. The theme and Sign out work all the same.
 
 ## 4.8 Visual design
 
@@ -76,7 +76,7 @@ While it signs in, the button is off and says "Signing in…". After an error th
 - The browser learns the Supabase address and the publishable key from `GET /config.json`, which the backend serves without a sign-in. Both are public by design. The browser never holds any other key. If it doesn't load, the page tries three times over about three seconds, then shows the sign-in screen with the "Can't reach the sign-in service" message. Signing in tries again.
 - The library keeps the session in the browser's `localStorage` and renews the token before it runs out.
 - `api.ts` adds the token to every request. After a 401 it renews the token and tries once more. If that fails too, the app clears every stored query and shows the sign-in screen. A 503 shows a message and doesn't sign the person out. Supabase being out of reach during the renewal is treated the same way.
-- The user menu's button sets `aria-expanded`. Escape or a click outside closes the menu. Escape returns focus to the button.
+- The user menu's button sets `aria-expanded`. Escape, a click outside or tabbing out of it closes the menu, so it never covers the control that has focus. Escape returns focus to the button.
 
 ## 4.10 Backend: checking the token
 

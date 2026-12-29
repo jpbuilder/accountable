@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from './api';
 import { App } from './App';
 import { startAuth } from './auth';
+import { followDevice } from './theme';
 import './styles/fonts';
 import './styles/tokens.css';
 import './styles/global.css';
@@ -21,6 +22,7 @@ const queryClient = new QueryClient({
 });
 
 void startAuth();
+followDevice();
 
 // No <StrictMode>: the app is served in development mode (decision 13), where StrictMode renders
 // every component twice. That doubles the time to show 1,000 contacts (R22).

@@ -168,6 +168,25 @@ export async function tabTo(page: Page, target: Locator, limit = 600) {
   throw new Error('Tab never reached the control');
 }
 
+/** The user menu's button. Its name is what a screen reader hears, such as "Jane Smith, menu". */
+export function userMenuButton(page: Page): Locator {
+  return page.getByRole('banner').getByRole('button', { name: `${JANE.name}, menu`, exact: true });
+}
+
+/** The user menu's open panel, found as a screen reader finds it: from the button that controls it. */
+export async function userMenuPanel(page: Page): Promise<Locator> {
+  const button = userMenuButton(page);
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  return page.locator(`[id="${await button.getAttribute('aria-controls')}"]`);
+}
+
+export async function openUserMenu(page: Page): Promise<Locator> {
+  await userMenuButton(page).click();
+  const panel = await userMenuPanel(page);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
 /** All the text in the page's live regions, for screen reader announcements. */
 export async function liveText(page: Page): Promise<string> {
   return (await page.locator('[aria-live]').allTextContents()).join(' | ');

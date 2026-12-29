@@ -1,8 +1,8 @@
 // Criterion 8 (R21): one keyboard-only pass through every action. No mouse: Tab, Enter, Space,
 // the arrow keys and typing.
-import { columnNames, expect, rowNames, tabTo, test } from '../fixtures';
+import { JANE, columnNames, expect, rowNames, tabTo, test, testPassword, userMenuButton, userMenuPanel } from '../fixtures';
 
-test('add, edit, delete, sort, search, filter, log an activity, mark a follow-up done and move a card', async ({ page }) => {
+test('add, edit, delete, sort, search, filter, log an activity, mark a follow-up done, move a card, search from the top bar, choose a theme and sign out', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/organizations');
 
@@ -97,6 +97,90 @@ test('add, edit, delete, sort, search, filter, log an activity, mark a follow-up
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
   await expect.poll(() => columnNames(page, 'Qualified')).toContain(card);
+
+  // Search from the top bar.
+  const search = page.getByRole('combobox', { name: 'Search Accountable' });
+  await tabTo(page, search);
+  await page.keyboard.type('tern soft');
+  await expect(page.getByRole('option')).toHaveText(['Tern Software']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tern Software');
+  await expect(search).toBeFocused();
+
+  // Choose a theme.
+  await page.keyboard.press('Tab');
+  await expect(userMenuButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  const menu = await userMenuPanel(page);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  await expect(menu.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  // Sign out, and sign in again.
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('button', { name: 'Sign out' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
+  await expect(page.getByLabel('Email')).toBeFocused();
+  await page.keyboard.type(JANE.email);
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(testPassword());
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tern Software');
+});
+
+test('the user menu opens, moves and closes from the keyboard', async ({ page }) => {
+  await page.goto('/organizations');
+  const button = userMenuButton(page);
+  const themes = page.getByRole('group', { name: 'Theme' });
+  const signOut = page.getByRole('button', { name: 'Sign out' });
+  await expect(page.locator('table.data-table')).toBeVisible();
+  await tabTo(page, button);
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(themes).toBeVisible();
+
+  // Tab goes to the chosen theme, and the arrow keys go through all three and round.
+  await page.keyboard.press('Tab');
+  await expect(themes.getByRole('radio', { name: 'Light' })).toBeFocused();
+  for (const [name, saved] of [
+    ['Dark', 'dark'],
+    ['System', 'system'],
+    ['Light', 'light'],
+  ]) {
+    await page.keyboard.press('ArrowRight');
+    await expect(themes.getByRole('radio', { name })).toBeFocused();
+    await expect(themes.getByRole('radio', { name })).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem('accountable-theme'))).toBe(saved);
+  }
+
+  // Escape closes it from inside, and focus goes back to the button.
+  await page.keyboard.press('Escape');
+  await expect(themes).toBeHidden();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+
+  // Tabbing out at the end closes it, and focus goes on to the page.
+  await page.keyboard.press('Space');
+  await expect(themes).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(signOut).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(themes).toBeHidden();
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
+
+  // So does tabbing back out at the start.
+  await page.keyboard.press('Shift+Tab');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(themes).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(themes).toBeHidden();
+  await expect(page.getByRole('combobox', { name: 'Search Accountable' })).toBeFocused();
 });
 
 test('focus is visible on every control', async ({ page }) => {

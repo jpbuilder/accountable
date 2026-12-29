@@ -2,7 +2,7 @@
 // no serious or critical problems, in light mode and again in dark mode. This covers colour contrast.
 import AxeBuilder from '@axe-core/playwright';
 import { type Page } from '@playwright/test';
-import { expect, test } from '../fixtures';
+import { expect, openUserMenu, test } from '../fixtures';
 
 async function scan(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
@@ -18,7 +18,7 @@ const MODES = ['light', 'dark'] as const;
 for (const mode of MODES) {
   test.describe(`${mode} mode`, () => {
     test.beforeEach(async ({ page }) => {
-      // Set the saved choice before each page loads, as the Dark mode switch does (R25).
+      // Set the saved choice before each page loads, as the user menu saves it (R25).
       await page.addInitScript((theme) => localStorage.setItem('accountable-theme', theme), mode);
     });
 
@@ -67,6 +67,31 @@ for (const mode of MODES) {
       await box.fill('no such name');
       await expect(page.getByRole('status').filter({ hasText: 'No matches.' })).toBeVisible();
       expect(await scan(page)).toEqual([]);
+    });
+
+    test('no serious or critical problems with the user menu open', async ({ page }) => {
+      await page.goto('/dashboard');
+      await expect(page.locator('.recharts-line-curve')).toBeVisible();
+      const panel = await openUserMenu(page);
+      await expect(panel.getByRole('radio', { name: mode === 'dark' ? 'Dark' : 'Light' })).toBeChecked();
+      expect(await scan(page)).toEqual([]);
+    });
+
+    test.describe('signed out', () => {
+      test.use({ signedInAs: null });
+
+      test('no serious or critical problems on the sign-in screen', async ({ page }) => {
+        await page.goto('/dashboard');
+        await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+        if (mode === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        else await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+        expect(await scan(page)).toEqual([]);
+
+        // With its errors showing.
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByText('Enter your password.')).toBeVisible();
+        expect(await scan(page)).toEqual([]);
+      });
     });
   });
 }

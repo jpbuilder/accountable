@@ -1,6 +1,7 @@
 // Criterion 7 (R15, R20): at 1280 px there is no sideways scrolling, and the six pipeline columns
 // fit on the screen.
-import { expect, test } from '../fixtures';
+import { type Locator } from '@playwright/test';
+import { expect, openUserMenu, test, userMenuButton } from '../fixtures';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -80,6 +81,42 @@ test.describe('beside a scrollbar', () => {
   });
 });
 
+/**
+ * A floating panel is inside the window and in front of the page, and makes nothing scroll sideways.
+ * `under` finds what it should cover, so a panel that covers nothing can't pass.
+ */
+async function expectOverThePage(floating: Locator, under: string, width: number) {
+  const { panel, coversCount, covered, scrollWidth, clientWidth } = await floating.evaluate((element, selector) => {
+    const box = element.getBoundingClientRect();
+    const covers = [...document.querySelectorAll(selector)].filter((item) => {
+      const other = item.getBoundingClientRect();
+      return other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
+    });
+    // What the mouse would meet, all over the panel. Its rounded corners are left out.
+    const notPanel: string[] = [];
+    for (let x = box.left + 20; x < box.right - 20; x += 20) {
+      for (let y = box.top + 20; y < box.bottom - 20; y += 20) {
+        const top = document.elementFromPoint(x, y);
+        if (!top || !element.contains(top)) notPanel.push(`${x},${y}: ${top?.className ?? 'nothing'}`);
+      }
+    }
+    return {
+      panel: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
+      coversCount: covers.length,
+      covered: notPanel,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    };
+  }, under);
+  expect(panel.left).toBeGreaterThanOrEqual(0);
+  expect(panel.top).toBeGreaterThanOrEqual(0);
+  expect(panel.right).toBeLessThanOrEqual(width);
+  expect(panel.bottom).toBeLessThanOrEqual(800);
+  expect(coversCount, `${under} under the panel`).toBeGreaterThan(0);
+  expect(covered, 'places where something is in front of the panel').toEqual([]);
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
+
 // 1265 px is what a 1280 px window leaves beside a scrollbar, as above.
 for (const width of [1280, 1265]) {
   test(`the open search results sit over the Pipeline at ${width} px, and its columns still fit`, async ({ page }) => {
@@ -91,36 +128,7 @@ for (const width of [1280, 1265]) {
     const results = page.getByRole('listbox', { name: 'Search results' });
     await expect(results.getByRole('option')).toHaveCount(15);
 
-    const { panel, cardsUnder, covered, scrollWidth, clientWidth } = await results.evaluate((list) => {
-      const floating = list.parentElement!;
-      const box = floating.getBoundingClientRect();
-      const under = [...document.querySelectorAll('li.card')].filter((card) => {
-        const other = card.getBoundingClientRect();
-        return other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
-      });
-      // What the mouse would meet, all over the panel. Its rounded corners are left out.
-      const notPanel: string[] = [];
-      for (let x = box.left + 20; x < box.right - 20; x += 20) {
-        for (let y = box.top + 20; y < box.bottom - 20; y += 20) {
-          const top = document.elementFromPoint(x, y);
-          if (!top || !floating.contains(top)) notPanel.push(`${x},${y}: ${top?.className ?? 'nothing'}`);
-        }
-      }
-      return {
-        panel: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
-        cardsUnder: under.length,
-        covered: notPanel,
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-      };
-    });
-    expect(panel.left).toBeGreaterThanOrEqual(0);
-    expect(panel.top).toBeGreaterThanOrEqual(0);
-    expect(panel.right).toBeLessThanOrEqual(width);
-    expect(panel.bottom).toBeLessThanOrEqual(800);
-    expect(cardsUnder, 'cards under the panel').toBeGreaterThan(0);
-    expect(covered, 'places where something is in front of the panel').toEqual([]);
-    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    await expectOverThePage(results.locator('..'), 'li.card', width);
 
     const lanes = page.locator('section.lane');
     await expect(lanes).toHaveCount(6);
@@ -132,6 +140,46 @@ for (const width of [1280, 1265]) {
     }
   });
 }
+
+for (const width of [1280, 1265]) {
+  test(`the open user menu sits over the page at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const { path, under } of [
+      { path: '/pipeline', under: 'section.lane' },
+      { path: '/deals', under: '.table-panel' },
+      { path: '/contacts/1', under: '.btn-danger' },
+    ]) {
+      await page.goto(path);
+      await expect(page.locator(under).first()).toBeVisible();
+      await expectOverThePage(await openUserMenu(page), under, width);
+    }
+  });
+}
+
+test('the user menu and the search results are never open together', async ({ page }) => {
+  await page.goto('/dashboard');
+  const box = page.getByRole('combobox', { name: 'Search Accountable' });
+  const results = page.getByRole('listbox', { name: 'Search results' });
+  const themes = page.getByRole('group', { name: 'Theme' });
+  // By mouse: opening one closes the other.
+  await box.fill('a');
+  await expect(results).toBeVisible();
+  await openUserMenu(page);
+  await expect(results).toBeHidden();
+  await box.click();
+  await expect(results).toBeVisible();
+  await expect(themes).toBeHidden();
+  // By keyboard.
+  await page.keyboard.press('Tab');
+  await expect(userMenuButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(themes).toBeVisible();
+  await expect(results).toBeHidden();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('ArrowDown');
+  await expect(results).toBeVisible();
+  await expect(themes).toBeHidden();
+});
 
 test('a page opens at its top, and Back returns to the place left', async ({ page }) => {
   const sections = page.getByRole('navigation', { name: 'Sections' });

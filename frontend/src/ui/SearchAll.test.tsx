@@ -289,6 +289,18 @@ describe('the keyboard (R21, R31)', () => {
     expect(options()).toHaveLength(4);
   });
 
+  it('has no Tab stop in the results, not even the panel, which Chrome adds when it scrolls', async () => {
+    show();
+    await find('har', HAR);
+    // jsdom has no layout, so it can't show the Tab key itself. layout.spec.ts does.
+    const panel = screen.getByRole('listbox').parentElement!;
+    expect(panel).toHaveClass('search-results');
+    expect(panel).toHaveAttribute('tabindex', '-1');
+    for (const option of screen.getAllByRole('option')) {
+      expect(option).toHaveAttribute('tabindex', '-1');
+    }
+  });
+
   it('leaves the keys alone while an input method is composing', async () => {
     show();
     await find('har', HAR);

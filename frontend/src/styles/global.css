@@ -143,55 +143,6 @@ ol {
   font-weight: 600;
 }
 
-/* The Dark mode switch (R25, spec 4.8): at the foot of the sidebar. The track and knob look the
-   same in both modes, and the words "Dark mode" are always shown. */
-.theme-switch {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.theme-switch:hover {
-  background: var(--mist-tint);
-}
-
-.theme-track {
-  flex: none;
-  width: 36px;
-  height: 20px;
-  padding: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--sea-mist);
-  transition: background-color 0.15s;
-}
-
-.theme-knob {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--midnight);
-  transition: transform 0.15s;
-}
-
-.theme-switch[aria-checked='true'] .theme-track {
-  background: var(--sea-green);
-}
-
-.theme-switch[aria-checked='true'] .theme-knob {
-  transform: translateX(16px);
-}
-
 /* Sign-in (R26, spec 4.7): one panel in the middle of the page, with no sidebar or top bar. */
 
 .sign-in {
@@ -239,6 +190,8 @@ ol {
 .top-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 16px 40px 0 14px;
 }
 
@@ -250,6 +203,8 @@ ol {
   background: var(--floating);
   border-radius: var(--radius-panel);
   box-shadow: var(--floating-shadow);
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
 }
 
 .search-all {
@@ -259,8 +214,6 @@ ol {
 .search-results {
   left: 0;
   right: 0;
-  max-height: calc(100vh - 88px);
-  overflow-y: auto;
   /* Room for a group's heading or its last line when the arrow keys scroll to a result. */
   scroll-padding: 40px 0;
   padding: 10px;
@@ -316,6 +269,64 @@ ol {
 
 .result-status:empty {
   padding: 0;
+}
+
+/* The user menu (R29). The button looks the same in both modes. */
+
+.user-menu {
+  position: relative;
+}
+
+.user-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sea-mist);
+  color: var(--midnight);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.user-button:hover {
+  background: var(--btn-secondary-hover);
+}
+
+.user-panel {
+  right: 0;
+  width: 336px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+
+.user-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.user-email {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.theme-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.theme-choice legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 main.content {

@@ -6,10 +6,12 @@
     <link rel="icon" href="data:," />
     <title>Accountable</title>
     <script>
-      // Dark mode (R25, spec 4.9): set the saved mode before the page paints, so a page saved as
-      // dark never opens light for a moment. The key matches THEME_KEY in src/theme.ts.
+      // The theme (R25, spec 4.9): set the mode before the page paints, so a dark page never opens
+      // light for a moment. System takes the device's setting. The same rules are in src/theme.ts.
       try {
-        if (localStorage.getItem('accountable-theme') === 'dark')
+        const theme = localStorage.getItem('accountable-theme');
+        const deviceIsDark = matchMedia('(prefers-color-scheme: dark)').matches;
+        if (theme === 'dark' || (theme === 'system' && deviceIsDark))
           document.documentElement.setAttribute('data-theme', 'dark');
       } catch {
         // localStorage is blocked: stay in light mode.

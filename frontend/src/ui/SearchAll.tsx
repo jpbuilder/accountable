@@ -150,10 +150,12 @@ export function SearchAll() {
         onClick={() => setOpen(typed !== '')}
         onBlur={() => setOpen(false)}
       />
-      {/* Pressing the mouse here leaves focus in the box, as leaving the box closes the results. */}
+      {/* Focus stays in the box, as leaving the box closes the results. Pressing the mouse here doesn't
+          move it, and tabIndex keeps Tab from stopping here, as Chrome does on a panel that scrolls. */}
       <div
         className={status ? 'floating search-results' : undefined}
         role="presentation"
+        tabIndex={-1}
         onMouseDown={(event) => event.preventDefault()}
       >
         {answer && options.length > 0 && (

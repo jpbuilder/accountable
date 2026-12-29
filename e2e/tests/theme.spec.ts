@@ -1,10 +1,10 @@
-// Criterion 9 (R25, spec 4.8 and 4.13): the Dark mode switch. Light mode is the default and looks
-// as it did before dark mode; the switch turns every part of the page dark at once; the choice is
-// kept after a reload and on another section.
+// Criterion 9 (R25, spec 4.8 and 4.13): the theme, chosen in the user menu. Light is the default and
+// looks as it did before dark mode; Dark turns every part of the page dark at once; System follows
+// the device. The choice is kept after a reload, on another section and after signing out.
 //
 // Colours are checked as computed styles, not pixels, so the check is exact on Mac and Linux.
 import { type Page } from '@playwright/test';
-import { expect, tabTo, test } from '../fixtures';
+import { JANE, expect, openUserMenu, tabTo, test, testPassword, userMenuButton, userMenuPanel } from '../fixtures';
 
 interface Probe {
   selector: string;
@@ -241,8 +241,40 @@ const BLACK = 'rgb(0, 0, 0)';
 const SEA_MIST_INK = SEA_MIST;
 const DARK_ALERT_TEXT = 'rgb(255, 143, 168)';
 
-function darkSwitch(page: Page) {
-  return page.getByRole('switch', { name: 'Dark mode' });
+type ThemeName = 'Light' | 'Dark' | 'System';
+
+/** Choose a theme with the mouse, then close the menu so that the page is as it was. */
+async function chooseTheme(page: Page, name: ThemeName) {
+  const panel = await openUserMenu(page);
+  const radio = panel.getByRole('group', { name: 'Theme' }).getByRole('radio', { name, exact: true });
+  await radio.click();
+  await expect(radio).toBeChecked();
+  // Choosing leaves the menu open.
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+}
+
+/** The user menu shows this theme as the chosen one, and no other. */
+async function expectChosen(page: Page, name: ThemeName) {
+  const panel = await openUserMenu(page);
+  for (const each of ['Light', 'Dark', 'System']) {
+    await expect(panel.getByRole('radio', { name: each, exact: true })).toBeChecked({ checked: each === name });
+  }
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+}
+
+/** Change the device's own setting, and wait until the page has been told. */
+async function setDevice(page: Page, colorScheme: 'light' | 'dark') {
+  await page.emulateMedia({ colorScheme });
+  await page.evaluate(async (scheme) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    while (!matchMedia(`(prefers-color-scheme: ${scheme})`).matches) await frame();
+    // The change event goes out with the next frame.
+    await frame();
+    await frame();
+  }, colorScheme);
 }
 
 /** The mode on screen and the saved choice. */
@@ -253,37 +285,48 @@ async function mode(page: Page) {
   }));
 }
 
-async function turnDarkOn(page: Page) {
-  await darkSwitch(page).click();
-  await expect(darkSwitch(page)).toHaveAttribute('aria-checked', 'true');
-}
-
 const SECTIONS = ['/dashboard', '/organizations', '/contacts', '/deals', '/pipeline', '/deals/1', '/no-such-page'];
+
+const DARK_SURFACES = { page: DARK_PAGE, panel: BLACK };
+const SURFACES = { page: bg('body'), panel: bg('.panel') };
 
 test('the app opens in light mode', async ({ page }) => {
   await page.goto('/dashboard');
-  await expect(darkSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  await expectChosen(page, 'Light');
   expect(await mode(page)).toEqual({ theme: null, saved: null });
 });
 
-test('the switch is on every page, at the foot of the sidebar', async ({ page }) => {
+test('with nothing chosen, a dark device still opens in light mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openDashboard(page);
+  await expectChosen(page, 'Light');
+  expect(await mode(page)).toEqual({ theme: null, saved: null });
+  expect(await readColours(page, DASHBOARD)).toEqual(LIGHT.dashboard);
+});
+
+test('the user menu is on every page, at the right of the top bar', async ({ page }) => {
   for (const path of SECTIONS) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const toggle = darkSwitch(page);
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveText('Dark mode');
-    const side = page.locator('aside.side');
-    const sideBox = (await side.boundingBox())!;
-    const switchBox = (await toggle.boundingBox())!;
-    // In the bottom quarter of the sidebar.
-    expect(switchBox.y).toBeGreaterThan(sideBox.y + sideBox.height * 0.75);
+    const button = userMenuButton(page);
+    await expect(button).toBeVisible();
+    await expect(button.locator('[aria-hidden="true"]')).toHaveText('JS');
+    const bar = (await page.getByRole('banner').boundingBox())!;
+    const box = (await button.boundingBox())!;
+    // In the last tenth of the bar.
+    expect(box.x).toBeGreaterThan(bar.x + bar.width * 0.9);
+
+    const panel = await openUserMenu(page);
+    await expect(panel).toContainText(JANE.name);
+    await expect(panel).toContainText(JANE.email);
+    await expect(panel.getByRole('group', { name: 'Theme' }).getByRole('radio')).toHaveCount(3);
+    await expect(panel.getByRole('button', { name: 'Sign out' })).toBeVisible();
   }
 });
 
-test('turning it on makes the page dark at once, and it is kept after a reload and on another section', async ({ page }) => {
+test('Dark makes the page dark at once, and it is kept after a reload and on another section', async ({ page }) => {
   await openDashboard(page);
-  await turnDarkOn(page);
+  await chooseTheme(page, 'Dark');
   expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
   expect(await readColours(page, { page: bg('body'), panel: bg('.panel'), sidebar: bg('.side'), text: fg('body') })).toEqual({
     page: DARK_PAGE,
@@ -292,42 +335,124 @@ test('turning it on makes the page dark at once, and it is kept after a reload a
     text: SEA_MIST_INK,
   });
 
-  // The mode is set before the app's own code runs, so a dark page never opens light.
-  await page.addInitScript(() => {
-    new MutationObserver((_, observer) => {
-      if (!document.getElementById('root')) return;
-      (window as unknown as { themeBeforeApp: string | null }).themeBeforeApp = document.documentElement.getAttribute('data-theme');
-      observer.disconnect();
-    }).observe(document, { childList: true, subtree: true });
-  });
   await page.reload();
-  expect(await page.evaluate(() => (window as unknown as { themeBeforeApp: string | null }).themeBeforeApp)).toBe('dark');
-  await expect(darkSwitch(page)).toHaveAttribute('aria-checked', 'true');
-  expect(await readColours(page, { page: bg('body'), panel: bg('.panel') })).toEqual({ page: DARK_PAGE, panel: BLACK });
+  await expectChosen(page, 'Dark');
+  expect(await readColours(page, SURFACES)).toEqual(DARK_SURFACES);
 
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Pipeline' }).click();
   await expect(page.locator('.card').first()).toBeVisible();
-  await expect(darkSwitch(page)).toHaveAttribute('aria-checked', 'true');
+  await expectChosen(page, 'Dark');
   expect(await readColours(page, { page: bg('body'), card: bg('.card') })).toEqual({ page: DARK_PAGE, card: BLACK });
 });
 
-test('turning it off brings light mode back, also after a reload', async ({ page }) => {
+// The mode is set before the app's own code runs, so a page never opens in the other mode.
+for (const { saved, device, shown } of [
+  { saved: 'dark', device: 'light', shown: 'dark' },
+  { saved: 'light', device: 'dark', shown: null },
+  { saved: 'system', device: 'dark', shown: 'dark' },
+  { saved: 'system', device: 'light', shown: null },
+] as const) {
+  test(`no flash of the other mode: ${saved} chosen, on a ${device} device`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: device });
+    await page.addInitScript((theme) => {
+      localStorage.setItem('accountable-theme', theme);
+      // Every mode the page has from before its body exists until the test looks.
+      const seen: (string | null)[] = [];
+      (window as unknown as { modesSeen: (string | null)[] }).modesSeen = seen;
+      const note = () => {
+        const now = document.documentElement.getAttribute('data-theme');
+        if (seen.at(-1) !== now || seen.length === 0) seen.push(now);
+      };
+      new MutationObserver((_, observer) => {
+        if (!document.getElementById('root')) return;
+        note();
+        observer.disconnect();
+        new MutationObserver(note).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+      }).observe(document, { childList: true, subtree: true });
+    }, saved);
+    await openDashboard(page);
+    expect(await page.evaluate(() => (window as unknown as { modesSeen: (string | null)[] }).modesSeen)).toEqual([shown]);
+    expect(await readColours(page, SURFACES)).toEqual(shown === 'dark' ? DARK_SURFACES : { page: LIGHT.dashboard.page, panel: WHITE });
+  });
+}
+
+test('Light brings light mode back, also after a reload', async ({ page }) => {
   await openPipeline(page);
-  await turnDarkOn(page);
-  await darkSwitch(page).click();
-  await expect(darkSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  await chooseTheme(page, 'Dark');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
+  await chooseTheme(page, 'Light');
   expect(await mode(page)).toEqual({ theme: null, saved: 'light' });
   expect(await readColours(page, PIPELINE)).toEqual(LIGHT.pipeline);
   await page.reload();
   await expect(page.locator('.card').first()).toBeVisible();
-  await expect(darkSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  await expectChosen(page, 'Light');
   expect(await mode(page)).toEqual({ theme: null, saved: 'light' });
   expect(await readColours(page, PIPELINE)).toEqual(LIGHT.pipeline);
+});
+
+test('System follows the device, also when it changes while the page is open', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openDashboard(page);
+  await chooseTheme(page, 'System');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'system' });
+  expect(await readColours(page, SURFACES)).toEqual(DARK_SURFACES);
+
+  await setDevice(page, 'light');
+  expect(await mode(page)).toEqual({ theme: null, saved: 'system' });
+  // The charts draw again too.
+  await expect.poll(() => readColours(page, DASHBOARD)).toEqual(LIGHT.dashboard);
+
+  await setDevice(page, 'dark');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'system' });
+  await expect.poll(() => readColours(page, { gridline: DASHBOARD.gridline })).toEqual({ gridline: 'rgb(36, 68, 79)' });
+
+  await page.reload();
+  await expectChosen(page, 'System');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'system' });
+});
+
+test('Light and Dark ignore the device', async ({ page }) => {
+  await openDashboard(page);
+  // System first, so that leaving it is covered too.
+  await chooseTheme(page, 'System');
+  await chooseTheme(page, 'Light');
+  await setDevice(page, 'dark');
+  expect(await mode(page)).toEqual({ theme: null, saved: 'light' });
+  await page.reload();
+  await expectChosen(page, 'Light');
+  expect(await mode(page)).toEqual({ theme: null, saved: 'light' });
+
+  await chooseTheme(page, 'Dark');
+  await setDevice(page, 'light');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
+  await page.reload();
+  await expectChosen(page, 'Dark');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
+});
+
+test('the theme stays after signing out, on the sign-in screen too', async ({ page }) => {
+  await openDashboard(page);
+  await chooseTheme(page, 'Dark');
+  await (await openUserMenu(page)).getByRole('button', { name: 'Sign out' }).click();
+  const signIn = page.getByRole('heading', { level: 1, name: 'Sign in' });
+  await expect(signIn).toBeVisible();
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
+  expect(await readColours(page, SURFACES)).toEqual(DARK_SURFACES);
+  await page.reload();
+  await expect(signIn).toBeVisible();
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
+  expect(await readColours(page, SURFACES)).toEqual(DARK_SURFACES);
+
+  await page.getByLabel('Email').fill(JANE.email);
+  await page.getByLabel('Password').fill(testPassword());
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expectChosen(page, 'Dark');
+  expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
 });
 
 test('in dark mode, dialogs, form errors and Late labels use the dark tokens', async ({ page }) => {
   await openDeals(page);
-  await turnDarkOn(page);
+  await chooseTheme(page, 'Dark');
   expect(await readColours(page, DEALS)).toEqual({
     page: DARK_PAGE,
     bodyText: SEA_MIST_INK,
@@ -370,7 +495,7 @@ test('in dark mode, dialogs, form errors and Late labels use the dark tokens', a
 
 test('in dark mode, the charts are dark too', async ({ page }) => {
   await openDashboard(page);
-  await turnDarkOn(page);
+  await chooseTheme(page, 'Dark');
   // The charts draw again with the dark tokens, with no reload.
   await expect.poll(() => readColours(page, { gridline: DASHBOARD.gridline })).toEqual({ gridline: 'rgb(36, 68, 79)' });
   expect(await readColours(page, { axisText: DASHBOARD.axisText, chartDot: DASHBOARD.chartDot, chartLine: DASHBOARD.chartLine, chartBar: DASHBOARD.chartBar, funnelWon: DASHBOARD.funnelWon })).toEqual({
@@ -382,14 +507,17 @@ test('in dark mode, the charts are dark too', async ({ page }) => {
   });
 });
 
-test('the switch works from the keyboard', async ({ page }) => {
+test('the theme can be chosen from the keyboard', async ({ page }) => {
   await openDashboard(page);
-  const toggle = darkSwitch(page);
-  await tabTo(page, toggle);
+  await tabTo(page, userMenuButton(page));
   await page.keyboard.press('Space');
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  const panel = await userMenuPanel(page);
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('radio', { name: 'Light' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.getByRole('radio', { name: 'Dark' })).toBeChecked();
   expect(await mode(page)).toEqual({ theme: 'dark', saved: 'dark' });
-  await page.keyboard.press('Enter');
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('ArrowLeft');
+  await expect(panel.getByRole('radio', { name: 'Light' })).toBeChecked();
   expect(await mode(page)).toEqual({ theme: null, saved: 'light' });
 });

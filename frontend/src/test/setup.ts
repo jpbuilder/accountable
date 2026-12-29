@@ -14,6 +14,10 @@ afterEach(() => cleanup());
 window.scrollTo = () => {};
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no matchMedia(). This device is in light mode; the theme tests use one they can change.
+window.matchMedia = () =>
+  ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) as never;
+
 // jsdom has no showModal() or close() on <dialog>. These stand-ins open and close it, and fire
 // the close event as a browser does.
 if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
