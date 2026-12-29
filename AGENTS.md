@@ -20,6 +20,8 @@ Update `docs/STATUS.md` when you finish a piece of work. If the work changes cod
 
 Before you call a piece of work done, run `npm run check` from the repo root. It runs every check and fails if any of them fails: Prettier and ESLint, ruff, `tsc` and ty, gitleaks, then `npm test` (Vitest and pytest, each with at least 80% unit test coverage, then Playwright in the installed Chrome). Fix every failure until it passes, without weakening any rule, and report the result. If a rule doesn't suit this project, ask the owner first.
 
+CI on GitHub runs `npm run check:quick`, without the end-to-end tests, so your local `npm run check` is the only run of them. Run it before every merge.
+
 Hooks: `git commit` runs a lefthook pre-commit hook (format, lint, types, gitleaks). When you finish a turn, a Claude Code hook runs `npm run check:quick` and sends you any failure to fix. Another blocks any edit to `.env`. Don't skip or work around them.
 
 To run one part while you work:

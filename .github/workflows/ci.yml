@@ -1,5 +1,5 @@
-# CI (docs/spec.md 4.12): the same quality gate as `npm run check`, on every push to any branch.
-# It needs no secrets.
+# CI (docs/spec.md 4.12): `npm run check:quick` on every push to any branch. It leaves out the
+# end-to-end tests, which run on the developer's computer in `npm run check`. It needs no secrets.
 name: CI
 
 on:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       GITLEAKS_VERSION: 8.30.1
     steps:
@@ -43,17 +43,5 @@ jobs:
 
       - name: Install packages
         run: npm ci
-      # The end-to-end tests use the Google Chrome already on the runner (channel: 'chrome').
-      - name: npm run check
-        run: npm run check
-
-      - name: Upload the Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: |
-            e2e/.tmp/playwright-report/
-            e2e/.tmp/test-results/
-          retention-days: 14
-          if-no-files-found: ignore
+      - name: npm run check:quick
+        run: npm run check:quick

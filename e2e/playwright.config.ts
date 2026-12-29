@@ -26,7 +26,7 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 5_000 },
-  // The HTML report is what CI uploads when a run fails; open it with `npx playwright show-report e2e/.tmp/playwright-report`.
+  // The HTML report of the last run; open it with `npx playwright show-report e2e/.tmp/playwright-report`.
   reporter: [['list'], ['html', { outputFolder: './.tmp/playwright-report', open: 'never' }]],
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
