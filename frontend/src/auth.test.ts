@@ -233,6 +233,71 @@ describe('signing out (R26)', () => {
     expect(await auth.getToken()).toBeNull();
   });
 
+  describe.each([
+    ['has run out', 3700],
+    ['is about to run out', 3570],
+  ])('with a token that %s, while Supabase does not answer', (_, seconds) => {
+    /** Open the page signed in, then let time pass with nothing renewed. */
+    async function openThenWait(replies: Record<string, Reply | 'offline'>) {
+      vi.useFakeTimers();
+      const sent: string[] = [];
+      vi.stubGlobal(
+        'BroadcastChannel',
+        class {
+          postMessage = (message: { event: string }) => sent.push(message.event);
+          addEventListener() {}
+        },
+      );
+      keep();
+      const calls = stubService(replies);
+      await auth.startAuth();
+      sent.length = 0;
+      vi.setSystemTime(Date.now() + seconds * 1000);
+      return { sent, calls };
+    }
+
+    it.each<[string, Reply | 'offline']>([
+      ['no connection', 'offline'],
+      ['a fault', { status: 503 }],
+    ])('forgets the session and tells the other tabs at once (%s)', async (_case, reply) => {
+      const { sent } = await openThenWait({ [RENEW]: reply, [LOGOUT]: reply });
+      void auth.signOut();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(localStorage.getItem(KEY)).toBeNull();
+      expect(sent).toEqual(['SIGNED_OUT']);
+    });
+
+    it('can sign in again straight after', async () => {
+      await openThenWait({ [RENEW]: 'offline', [PASSWORD]: { body: makeSession('again') } });
+      void auth.signOut();
+      const signingIn = auth.signIn('jane.smith@example.com', 'a password');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(shown().status).toBe('in');
+      expect(await signingIn).toBeNull();
+      // The first session's renewal can still be waiting to try again. It must not end this one.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(shown().status).toBe('in');
+      expect(localStorage.getItem(KEY)).toContain('again');
+    });
+
+    it('stays signed out when a renewal already on its way is answered later', async () => {
+      const replies: Record<string, Reply | 'offline'> = { [RENEW]: 'offline' };
+      const { calls } = await openThenWait(replies);
+      // A request asks for the token, which starts the renewal.
+      const asking = auth.getToken().catch(() => null);
+      await vi.advanceTimersByTimeAsync(10);
+      void auth.signOut();
+      await vi.advanceTimersByTimeAsync(10);
+      const triesBefore = calls.filter(({ path }) => path === RENEW).length;
+      replies[RENEW] = { body: makeSession('late') };
+      await vi.advanceTimersByTimeAsync(60_000);
+      await asking;
+      expect(calls.filter(({ path }) => path === RENEW).length).toBeGreaterThan(triesBefore);
+      expect(shown().status).toBe('out');
+      expect(localStorage.getItem(KEY)).toBeNull();
+    });
+  });
+
   it('is signed out even if the library fails', async () => {
     const client = await connectFake();
     client.signOut.mockRejectedValue(new Error('broken'));

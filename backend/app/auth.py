@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.crm.rules import initials, person_name
 from app.settings import Settings
@@ -158,21 +159,34 @@ def current_person(
     return _check_token(credentials.credentials, state.settings, state.sign_in_keys)
 
 
+# FastAPI's answer to a body it can't read, such as one that isn't UTF-8. It raises this one as
+# Starlette's HTTPException, which its own is a kind of.
+UNREADABLE_BODY = (400, "There was an error parsing the body")
+
+
 class _ClosedRoute(APIRoute):
     """A route that checks the sign-in before it complains about the request.
 
-    FastAPI reads a JSON body before it runs any dependency. Without this, someone signed out who
-    sends broken JSON would get a 422, not a 401.
+    FastAPI reads a JSON body before it runs any dependency. Without this, someone signed out would
+    get a 422 for broken JSON, or a 400 for a body that can't be read at all, not a 401.
     """
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
 
+        async def check_sign_in(request: Request) -> None:
+            await run_in_threadpool(current_person, request, await _bearer(request))
+
         async def checked(request: Request) -> Response:
             try:
                 return await handler(request)
             except RequestValidationError:
-                await run_in_threadpool(current_person, request, await _bearer(request))
+                await check_sign_in(request)
+                raise
+            except StarletteHTTPException as error:
+                # Any other one comes from a dependency or the route, after the sign-in check.
+                if (error.status_code, error.detail) == UNREADABLE_BODY:
+                    await check_sign_in(request)
                 raise
 
         return checked

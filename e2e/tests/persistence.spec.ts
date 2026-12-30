@@ -1,14 +1,21 @@
 // Criterion 2 (R18, R19): changes survive a refresh and a restart; the reset brings back the
 // sample data. These tests start servers of their own, on their own ports and database.
 import path from 'node:path';
+import { type Page } from '@playwright/test';
 import { RESTART_PORTS, expect, repoRoot, rowNames, seed, startServers, test, type Servers } from '../fixtures';
 
 const DB = path.join(repoRoot, 'e2e', '.tmp', 'persistence.db');
 
 let servers: Servers | null = null;
 
-test.afterEach(async () => {
+/** Leave the page first: Vite reloads an open page when it starts again, before the backend is up. */
+async function stopServers(page: Page) {
+  await page.goto('about:blank');
   await servers?.stop();
+}
+
+test.afterEach(async ({ page }) => {
+  await stopServers(page);
   servers = null;
 });
 
@@ -29,7 +36,7 @@ test('changes survive a refresh and a restart, and the reset brings back the sam
   await expect.poll(async () => (await rowNames(page)).includes('Kept After Restart')).toBe(true);
 
   // Stop both servers, start them again on the same database.
-  await servers.stop();
+  await stopServers(page);
   servers = await startServers({ ...RESTART_PORTS, dbPath: DB });
   await page.goto(`${servers.baseURL}/organizations`);
   await expect.poll(async () => (await rowNames(page)).includes('Kept After Restart')).toBe(true);

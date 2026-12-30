@@ -15,7 +15,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
@@ -297,6 +297,34 @@ def test_a_bad_request_without_a_sign_in_is_a_401(client, signed_out_client, con
     # Signed in, the same broken request is told what is wrong with it.
     response = client.post("/api/organizations", content="{broken", headers=headers)
     assert response.status_code == 422
+
+
+def test_a_body_that_cannot_be_read_is_a_401_signed_out(client, signed_out_client):
+    not_utf8 = {"content": b'{"name": "\xff"}', "headers": {"Content-Type": "application/json"}}
+    for method, path in every_route(app_of(client)):
+        if method in ("POST", "PATCH", "PUT"):
+            url = re.sub(r"{\w+}", "1", path)
+            assert_refused(signed_out_client.request(method, url, **not_utf8))
+    # Signed in, FastAPI's own answer is unchanged.
+    response = client.post("/api/organizations", **not_utf8)
+    assert response.status_code == 400
+    assert response.json() == {"detail": "There was an error parsing the body"}
+
+
+@pytest.mark.parametrize("status", [400, 404, 409, 413])
+def test_a_closed_route_leaves_every_other_error_alone(client, signed_out_client, status):
+    router = auth.closed_router("/api/raises")
+
+    @router.post("")
+    def raises() -> None:
+        raise HTTPException(status, "Its own message.", headers={"X-Kept": "yes"})
+
+    app_of(client).include_router(router)
+    response = client.post("/api/raises")
+    assert response.status_code == status
+    assert response.json() == {"detail": "Its own message."}
+    assert response.headers["X-Kept"] == "yes"
+    assert_refused(signed_out_client.post("/api/raises"))
 
 
 def test_the_open_routes_need_no_sign_in(signed_out_client):

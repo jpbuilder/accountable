@@ -4,16 +4,18 @@ import json
 import os
 import shutil
 import signal
+import string
 import subprocess
 import sys
 import time
 from contextlib import suppress
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from app import settings as settings_module
-from app.db import REPO_ROOT
+from app.db import REPO_ROOT, make_postgres_engine
 from app.settings import SettingsError, read_settings, read_timezone
 
 DEVELOPMENT = {
@@ -92,6 +94,73 @@ def test_a_wrong_setting_is_named_and_its_value_is_never_shown(name, value):
     # The error it came from can quote the value, so it must not be printed with this one.
     assert caught.value.__cause__ is None
     assert caught.value.__context__ is None or caught.value.__suppress_context__
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        # An @ that isn't written as %40 ends the password early, and what follows it becomes the
+        # host, the port, the database or an option. The app prints the host, and a connection
+        # error can name the others.
+        "postgresql://team:ab@canary@db.example.com:5432/postgres",
+        "postgresql://team:@canary@db.example.com:5432/postgres",
+        "postgresql://team:canary@@db.example.com:5432/postgres",
+        "postgresql://team:ab@canary/cd@db.example.com:5432/postgres",
+        "postgresql://team:ab@cd/canary@db.example.com:5432/postgres",
+        "postgresql://team:ab@cd:99/canary@db.example.com:5432/postgres",
+        "postgresql://team:ab@cd/ef?canary@db.example.com:5432/postgres",
+        "postgresql://team:ab@canary#cd@db.example.com:5432/postgres",
+        "postgresql://team:ab@canary cd@db.example.com:5432/postgres",
+        "postgresql://team:ab@canary%cd@db.example.com:5432/postgres",
+    ],
+)
+def test_an_at_sign_in_the_password_is_refused_with_help(address):
+    with pytest.raises(SettingsError, match="DATABASE_URL.*%40") as caught:
+        read_settings({**BUILT_APP, "DATABASE_URL": address}, built_app=True)
+    assert "canary" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        # The host is "team", and the password is read as the port.
+        "postgresql://team:12345/postgres",
+        # The host is "te", and the password is in the database's name.
+        "postgresql://te/am:canary@db.example.com:5432/postgres",
+        "postgresql://db.example.com:5432/postgres",
+    ],
+)
+def test_a_database_address_without_a_clear_user_name_is_refused(address):
+    with pytest.raises(SettingsError, match="DATABASE_URL") as caught:
+        read_settings({**BUILT_APP, "DATABASE_URL": address}, built_app=True)
+    assert "canary" not in str(caught.value) and "12345" not in str(caught.value)
+
+
+# Every character that a password can hold and an address can treat specially.
+@pytest.mark.parametrize("character", string.punctuation + " \té")
+def test_a_correctly_written_password_reaches_the_driver_decoded(character):
+    password = f"ab{character}cd{character}"
+    address = f"postgresql://team.ref:{quote(password, safe='')}@db.example.com:5432/postgres"
+    settings = read_settings({**BUILT_APP, "DATABASE_URL": address}, built_app=True)
+    assert settings.database_url is not None
+    engine = make_postgres_engine(settings.database_url)
+    _, given = engine.dialect.create_connect_args(engine.url)
+    assert (given["user"], given["password"]) == ("team.ref", password)
+    assert (given["host"], given["port"], given["dbname"]) == ("db.example.com", 5432, "postgres")
+
+
+# Left as they are, these don't move any of the password.
+@pytest.mark.parametrize("character", sorted(set(string.punctuation + " ") - set("@%")))
+def test_other_characters_in_a_password_stay_in_it(character):
+    address = f"postgresql://team:ab{character}cd@db.example.com:5432/postgres"
+    settings = read_settings({**BUILT_APP, "DATABASE_URL": address}, built_app=True)
+    assert settings.database_url is not None
+    url = make_postgres_engine(settings.database_url).url
+    assert (url.password, url.host, url.database) == (
+        f"ab{character}cd",
+        "db.example.com",
+        "postgres",
+    )
 
 
 @pytest.mark.parametrize(

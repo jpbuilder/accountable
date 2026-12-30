@@ -66,7 +66,7 @@ Settings are environment variables. On this computer they live in `.env`, which 
 |---|---|---|---|
 | `SUPABASE_URL` | The Supabase project's address | Needed | Needed |
 | `SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, which starts with `sb_publishable_` and is public by design. Any other key is refused, so a secret key can't reach the browser | Needed | Needed |
-| `DATABASE_URL` | The team's Postgres database: the address of Supabase's session pooler, as Render can't use the direct one | Ignored | Needed |
+| `DATABASE_URL` | The team's Postgres database: the address of Supabase's session pooler, as Render can't use the direct one. In the password, an `@` is written as `%40` and a `%` as `%25`. An address with more than one `@`, or no user name, is refused, because part of the password could then show in the log | Ignored | Needed |
 | `ACCOUNTABLE_TIMEZONE` | The team's time zone, by its standard name, such as `America/New_York` | This computer's, unless set. Needed on Windows, where Python can't tell the zone's standard name | Needed |
 
 The app stops at startup when a setting it needs is missing or can't be used. The message names the setting and never shows its value.

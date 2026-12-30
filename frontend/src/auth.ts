@@ -43,6 +43,12 @@ let tokenExpiresAt = 0;
 let sessionNumber = 0;
 let signingOut: Promise<unknown> | null = null;
 
+/**
+ * The library renews a token this close to its end before it signs out: 90 seconds, and a little
+ * more here so that it never starts to.
+ */
+const RUNNING_OUT_MS = 100_000;
+
 const listeners = new Set<() => void>();
 const endListeners = new Set<() => void>();
 
@@ -90,10 +96,11 @@ function endSession() {
 
 function signedIn(session: Session) {
   // Another tab can sign in as someone else without this tab signing out first.
-  if (person !== null && person !== session.user.id) endSession();
+  const changed = person !== null && person !== session.user.id;
+  if (changed) endSession();
   person = session.user.id;
   tokenExpiresAt = (session.expires_at ?? 0) * 1000;
-  if (state.status !== 'in') show({ status: 'in', notice: null });
+  if (changed || state.status !== 'in') show({ status: 'in', notice: null });
 }
 
 function signedOut(notice: Notice | null) {
@@ -168,8 +175,23 @@ export async function signIn(email: string, password: string): Promise<SignInPro
   }
 }
 
+/**
+ * Forget the kept session before signing out, when its token has run out or is about to. The library
+ * would first try to renew it, for up to half a minute if Supabase can't be reached, and until then
+ * a reload or another tab would still be signed in. With no session kept, it signs out at once.
+ */
+function forgetEndingSession() {
+  if (tokenExpiresAt - Date.now() > RUNNING_OUT_MS) return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // localStorage is blocked, so the library kept the session only in this page.
+  }
+}
+
 async function leave(notice: Notice | null): Promise<void> {
   signedOut(notice);
+  forgetEndingSession();
   // "local" ends only this browser's session. The person's other devices stay signed in.
   const leaving = client?.signOut({ scope: 'local' });
   if (!leaving) return;

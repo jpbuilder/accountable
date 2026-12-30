@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router';
-import { onSessionEnd, useAuth } from './auth';
+import { currentSession, onSessionEnd, useAuth } from './auth';
 import { AppShell } from './ui/AppShell';
 import { ContactDetailPage, ContactsPage } from './pages/Contacts';
 import { DashboardPage } from './pages/Dashboard';
@@ -49,8 +49,9 @@ export function App() {
   }
   // The address stays as it is, so signing in opens the page asked for.
   if (status === 'out') return <SignInPage notice={notice} />;
+  // A new session starts every page afresh, so nothing of the last person's stays on screen.
   return (
-    <Routes>
+    <Routes key={currentSession()}>
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         {ROUTES.map((route) => (

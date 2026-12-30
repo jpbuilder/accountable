@@ -97,6 +97,7 @@ The lead agent does this part, merges the others and runs the full gate.
 | `docs/spec.md`, `docs/specs/*.md` | Only where the build shows the spec needs it, in the same piece of work. |
 | `docs/TECH_STACK.md`, `docs/STATUS.md` | The stack with Supabase and Render. How to set up and run the app, and what's done. |
 | `docs/changes/multi-user/plan.md` | Any file added to a part. |
+| `AGENTS.md`, `docs/REVIEW.md`, `docs/IMPROVE.md` | What this change taught, from `docs/IMPROVE.md`. |
 
 ### What the parts agree on
 

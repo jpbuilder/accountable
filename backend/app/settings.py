@@ -103,14 +103,24 @@ def _publishable_key(value: str) -> str:
 
 def _database_url(value: str) -> str:
     problem = SettingsError(
-        f"{DATABASE_URL} must be a Postgres address that starts with postgresql://."
+        f"{DATABASE_URL} must be a Postgres address, such as "
+        "postgresql://user:password@host:5432/postgres."
     )
+    # The first @ ends the password, so another would leave the rest of it in the host, the port or
+    # the database's name, which are printed or named in errors. No other character does that.
+    if value.count("@") > 1:
+        raise SettingsError(
+            f"{DATABASE_URL} has more than one @. In the password, write @ as %40 and % as %25."
+        )
     # A parsing error can quote part of the password, so it isn't passed on.
     try:
         url = make_url(value)
     except (ArgumentError, ValueError):
         raise problem from None
-    if url.drivername not in ("postgres", "postgresql") or not url.host or not url.database:
+    # With no user name, what was meant as the password can be read as the port or the database.
+    if url.drivername not in ("postgres", "postgresql") or not (
+        url.username and url.host and url.database
+    ):
         raise problem
     return value
 

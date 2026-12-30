@@ -4,7 +4,13 @@ import { useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { App, ROUTES } from './App';
 import { signOut } from './auth';
-import { fakeClient, renderWithProviders, stubFetch } from './test/render';
+import {
+  fakeClient,
+  makeSession,
+  renderWithProviders,
+  signInForTest,
+  stubFetch,
+} from './test/render';
 
 /** Shows the current address, so a test can see where a redirect went. */
 function Address() {
@@ -118,6 +124,26 @@ describe('signed out (R26)', () => {
     });
     expect(client.getQueryCache().getAll()).toEqual([]);
     expect(screen.queryByText('Harbor Foods')).toBeNull();
+  });
+
+  it('shows only the new person’s records when another tab signs in as someone else', async () => {
+    const session = await signInForTest();
+    stubFetch({ 'GET /organizations': [{ id: 1, name: 'Harbor Foods' }] });
+    renderApp('/organizations');
+    expect(await screen.findByText('Harbor Foods')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Jane Smith, menu' })).toBeVisible();
+    await userEvent.type(screen.getByLabelText('Search Accountable'), 'har');
+
+    const sam = { name: 'Sam Lee', initials: 'SL', email: 'sam.lee@example.com', timezone: 'UTC' };
+    stubFetch({ 'GET /me': sam, 'GET /organizations': [{ id: 2, name: 'Tern Software' }] });
+    act(() => session.emit('SIGNED_IN', makeSession('sam-1', 'sam')));
+    // Nothing of Jane's is left, even before Sam's records come.
+    expect(screen.queryByText('Harbor Foods')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Jane Smith, menu' })).toBeNull();
+    expect(screen.getByLabelText('Search Accountable')).toHaveValue('');
+    expect(await screen.findByText('Tern Software')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Sam Lee, menu' })).toBeVisible();
+    expect(screen.getByLabelText('Address')).toHaveTextContent('/organizations');
   });
 
   it('says the session has ended when the server refuses it', async () => {

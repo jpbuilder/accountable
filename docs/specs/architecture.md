@@ -87,6 +87,7 @@ backend/
 e2e/
   playwright.config.ts
   fixtures.ts             shared fixtures: signing in, and the console-error and localhost-only guards
+  dev-check.mjs           the app on a scratch database, with invented people, for ui-check (npm run dev:check)
   tests/                  end-to-end tests (4.13)
 data/                     accountable.db, the local data, created at first start (not in git)
 docs/
@@ -198,7 +199,7 @@ Data handling:
 - There is no React `<StrictMode>`: in development mode it renders everything twice.
 - `todayIso` in `format.ts` gives the browser today's date in the team's time zone, which `/api/me` supplies. Until it answers, the deal form leaves the default close date blank, and the Pipeline shows "Loading…", so neither can show a wrong day. If the form is saved while the date is still blank, the server sets it.
 
-Shared pieces live in `ui/`: AppShell, with the sidebar and the top bar, which holds the search and the user menu; AddedBy, the line on the detail pages (R27); Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; ActivityForm, which the contact and deal pages both use; and Field, the labelled field with its error and the checks in 4.6, which all four record forms use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes. The line and bar charts use Recharts directly; the stacked pipeline bar and the funnel are sized blocks.
+Shared pieces live in `ui/`: AppShell, with the sidebar and the top bar, which holds the search and the user menu; AddedBy, the line on the detail pages (R27); Email, which breaks a long address after the @; Table (TanStack Table, with sortable headings and the Add button), SearchBox and FilterTabs; Dialog (wraps `<dialog>`) and ConfirmDialog; StagePill, StatusPill and LatePill; Timeline; ActivityForm, which the contact and deal pages both use; and Field, the labelled field with its error and the checks in 4.6, which all four record forms use. Each page file in `pages/` holds its list, its detail view and its own record form. The pipeline page holds its board, its columns and its cards. Panels and stat tiles are CSS classes. The line and bar charts use Recharts directly; the stacked pipeline bar and the funnel are sized blocks.
 
 ## 4.10 Backend structure
 
