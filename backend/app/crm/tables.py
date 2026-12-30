@@ -4,6 +4,9 @@ Money is whole cents. Timestamps are UTC, stored as ISO 8601 text with a Z suffi
 correctly as text. Close dates and follow-up dates are calendar dates.
 
 The links are foreign keys with no cascade rules. Clean-up on delete is done in code (R8, 4.10).
+
+sqlite_autoincrement stops SQLite using a deleted record's id again, so an old address never opens a
+newer record. Postgres never does.
 """
 
 from __future__ import annotations
@@ -62,6 +65,7 @@ organizations = Table(
     Column("updated_at", String(32), nullable=False),
     _person_column("created_by"),
     _person_column("updated_by"),
+    sqlite_autoincrement=True,
 )
 
 contacts = Table(
@@ -79,6 +83,7 @@ contacts = Table(
     _person_column("created_by"),
     _person_column("updated_by"),
     Index("ix_contacts_organization_id", "organization_id"),
+    sqlite_autoincrement=True,
 )
 
 deals = Table(
@@ -102,6 +107,7 @@ deals = Table(
     Index("ix_deals_close_date", "close_date"),
     Index("ix_deals_organization_id", "organization_id"),
     Index("ix_deals_contact_id", "contact_id"),
+    sqlite_autoincrement=True,
 )
 
 activities = Table(
@@ -122,6 +128,7 @@ activities = Table(
     Index("ix_activities_contact_id", "contact_id"),
     Index("ix_activities_deal_id", "deal_id"),
     Index("ix_activities_follow_up_date", "follow_up_date"),
+    sqlite_autoincrement=True,
 )
 
 stage_changes = Table(
@@ -133,6 +140,7 @@ stage_changes = Table(
     Column("to_stage", _choice("to_stage", STAGES), nullable=False),
     Column("changed_at", String(32), nullable=False),
     Index("ix_stage_changes_deal_id", "deal_id"),
+    sqlite_autoincrement=True,
 )
 
 people = Table(

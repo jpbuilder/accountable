@@ -116,6 +116,8 @@ CREATE TABLE stage_changes (
 CREATE INDEX ix_stage_changes_deal_id ON stage_changes (deal_id);
 """
 
+NUMBERED = ("organizations", "contacts", "deals", "activities", "stage_changes")
+
 NOW = "2026-11-23T09:00:00Z"
 LATER = "2026-11-24T10:30:00Z"
 OLD_RECORDS = {
@@ -191,11 +193,13 @@ def _records(path):
 
 
 def _schema(path):
-    """The definition of each table and index, with the order of the lines in it left out."""
+    """The definition of each table and index, without its quotes or the order of its lines."""
     with closing(sqlite3.connect(path)) as conn:
         found = conn.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL")
         return {
-            name: sorted(line.strip().rstrip(",").rstrip() for line in sql.splitlines())
+            name: sorted(
+                line.strip().rstrip(",").rstrip() for line in sql.replace('"', "").splitlines()
+            )
             for name, sql in found
         }
 
@@ -270,6 +274,30 @@ def test_an_old_file_is_marked_as_having_the_first_migration(old_file, monkeypat
     monkeypatch.setattr(command, "upgrade", lambda config, revision: None)
     _run_migrate(old_file)
     assert _revisions(old_file) == [("0001",)]
+
+
+def test_the_migrations_make_the_same_tables_as_the_app_describes(tmp_path, old_file):
+    # compare_metadata doesn't look at checks, or at whether SQLite may use an id again.
+    described = tmp_path / "described.db"
+    engine = make_engine(described)
+    metadata.create_all(engine)
+    engine.dispose()
+    _run_migrate(old_file)
+    made = _schema(old_file)
+    del made["alembic_version"]
+    assert made == _schema(described)
+
+
+@pytest.mark.parametrize("table", NUMBERED)
+def test_an_old_file_never_uses_an_id_again(old_file, table):
+    _run_migrate(old_file)
+    with closing(sqlite3.connect(old_file)) as conn, conn:
+        columns = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")][1:]
+        copy = f"INSERT INTO {table} ({', '.join(columns)}) SELECT {', '.join(columns)} FROM {table} LIMIT 1"
+        last = conn.execute(f"SELECT max(id) FROM {table}").fetchone()[0]
+        added = conn.execute(copy).lastrowid
+        conn.execute(f"DELETE FROM {table} WHERE id = ?", (added,))
+        assert (added, conn.execute(copy).lastrowid) == (last + 1, last + 2)
 
 
 def test_running_it_again_changes_nothing(old_file):

@@ -1,17 +1,9 @@
 // Contacts (R5): the list with the status filter, the detail view with the timeline, and the form.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ApiError,
-  api,
-  keys,
-  refreshAfterDelete,
-  refreshAll,
-  type Contact,
-  type ContactImpact,
-} from '../api';
+import { ApiError, api, keys, refreshAfterDelete, type Contact, type ContactImpact } from '../api';
 import {
   STATUSES,
   STATUS_LABELS,
@@ -24,16 +16,7 @@ import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
 import { Email } from '../ui/Email';
-import {
-  changedFields,
-  checkEmail,
-  checkLength,
-  checkName,
-  Field,
-  focusFirstError,
-  onlyErrors,
-  placeErrors,
-} from '../ui/Field';
+import { changedFields, checkEmail, checkLength, checkName, Field, onlyErrors } from '../ui/Field';
 import { LatePill, StagePill, StatusPill } from '../ui/Pill';
 import {
   DataTable,
@@ -44,6 +27,7 @@ import {
   type Column,
 } from '../ui/Table';
 import { TimelinePanel } from '../ui/Timeline';
+import { useSave } from '../ui/useSave';
 
 const COLUMNS: Column<Contact>[] = [
   {
@@ -322,9 +306,7 @@ export function useOrganizationOptions() {
 }
 
 function ContactFields({ contact, onClose }: { contact: Contact | null; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const organizations = useOrganizationOptions();
-  const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState({
     name: contact?.name ?? '',
     email: contact?.email ?? '',
@@ -334,13 +316,11 @@ function ContactFields({ contact, onClose }: { contact: Contact | null; onClose:
     // A new contact starts as a lead (decision 15).
     status: (contact?.status ?? 'lead') as ContactStatus,
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) focusFirstError(formRef.current);
-  }, [errors]);
+  const { formRef, errors, formError, busy, save } = useSave({
+    record: 'contact',
+    fields: ['name', 'email', 'phone', 'job_title', 'status', 'organization_id'],
+    onClose,
+  });
 
   const set = (field: keyof typeof values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -353,39 +333,20 @@ function ContactFields({ contact, onClose }: { contact: Contact | null; onClose:
       phone: checkLength(values.phone, 40),
       job_title: checkLength(values.job_title, 200),
     });
-    setErrors(found);
-    setFormError('');
-    if (Object.keys(found).length > 0) return;
-    const body = {
-      name: values.name.trim(),
-      email: values.email.trim(),
-      phone: values.phone.trim(),
-      job_title: values.job_title.trim(),
-      organization_id: values.organization_id ? Number(values.organization_id) : null,
-      status: values.status,
-    };
-    setBusy(true);
-    try {
+    await save(found, () => {
+      const body = {
+        name: values.name.trim(),
+        email: values.email.trim(),
+        phone: values.phone.trim(),
+        job_title: values.job_title.trim(),
+        organization_id: values.organization_id ? Number(values.organization_id) : null,
+        status: values.status,
+      };
       // An edit sends only what changed (R14: a customer promoted since stays a customer).
-      if (contact) await api.updateContact(contact.id, changedFields(body, { ...contact }));
-      else await api.createContact(body);
-      await refreshAll(queryClient);
-      onClose();
-    } catch (error) {
-      setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
-        const placed = placeErrors(error.fields, [
-          'name',
-          'email',
-          'phone',
-          'job_title',
-          'status',
-          'organization_id',
-        ]);
-        setErrors(placed.errors);
-        setFormError(placed.formError);
-      } else setFormError('The contact did not save. Try again.');
-    }
+      return contact
+        ? api.updateContact(contact.id, changedFields(body, { ...contact }))
+        : api.createContact(body);
+    });
   }
 
   return (

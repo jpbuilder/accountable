@@ -19,23 +19,40 @@ const GROUPS = [
 
 interface Option extends SearchResult {
   path: string;
+  /** Its place among all the results, which the highlight and the arrow keys go by. */
+  at: number;
 }
 
-/** The results in the order they show, which is the order the arrow keys follow. */
-function listOptions(answer: SearchResults | undefined): Option[] {
+interface Group {
+  kind: (typeof GROUPS)[number]['kind'];
+  label: string;
+  more: boolean;
+  options: Option[];
+}
+
+/** The groups that have results, in the order they show, with the results numbered in that order. */
+function listGroups(answer: SearchResults | undefined): Group[] {
   if (!answer) return [];
-  return GROUPS.flatMap(({ kind }) =>
-    answer[kind].results.map((result) => ({ ...result, path: `/${kind}/${result.id}` })),
-  );
+  let at = 0;
+  return GROUPS.map(({ kind, label }) => ({
+    kind,
+    label,
+    more: answer[kind].more,
+    options: answer[kind].results.map((result) => ({
+      ...result,
+      path: `/${kind}/${result.id}`,
+      at: at++,
+    })),
+  })).filter((group) => group.options.length > 0);
 }
 
 /** What a screen reader hears. With no results to list, it is also the message on screen. */
-function statusText(answer: SearchResults | undefined, failed: boolean): string {
+function statusText(answer: SearchResults | undefined, groups: Group[], failed: boolean): string {
   if (failed) return "Search didn't work. Try again.";
   if (!answer) return '';
-  const count = listOptions(answer).length;
+  const count = groups.flatMap((group) => group.options).length;
   if (count === 0) return 'No matches.';
-  const more = GROUPS.some(({ kind }) => answer[kind].more);
+  const more = groups.some((group) => group.more);
   return `${plural(count, 'result')}.${more ? ` ${MORE}` : ''}`;
 }
 
@@ -78,10 +95,11 @@ export function SearchAll() {
 
   const answer = open && asked.text && !query.isError ? query.data : undefined;
   const failed = open && asked.text !== '' && query.isError;
-  const options = listOptions(answer);
+  const groups = listGroups(answer);
+  const options = groups.flatMap((group) => group.options);
   // A highlight belongs to the results it was made on, and goes when they change.
   const index = highlight && highlight.answer === answer ? highlight.index : null;
-  const status = statusText(answer, failed);
+  const status = statusText(answer, groups, failed);
 
   useEffect(() => {
     if (index !== null) highlighted.current?.scrollIntoView({ block: 'nearest' });
@@ -160,36 +178,36 @@ export function SearchAll() {
       >
         {answer && options.length > 0 && (
           <div id={listId} role="listbox" aria-label="Search results">
-            {GROUPS.filter(({ kind }) => answer[kind].results.length > 0).map(({ kind, label }) => (
+            {groups.map(({ kind, label, more, options: results }) => (
               <div key={kind} role="group" aria-labelledby={`${id}-${kind}`}>
                 <div className="result-group" id={`${id}-${kind}`} role="presentation">
                   {label}
                 </div>
-                {options.map((option, at) =>
-                  option.path.startsWith(`/${kind}/`) ? (
-                    <button
-                      key={option.path}
-                      ref={at === index ? highlighted : undefined}
-                      id={`${id}-${at}`}
-                      type="button"
-                      role="option"
-                      tabIndex={-1}
-                      aria-selected={at === index}
-                      className="result"
-                      onMouseMove={() => at !== index && setHighlight({ answer, index: at })}
-                      onClick={() => choose(option)}
-                    >
-                      <span className="t">{option.name}</span>
-                      {option.organization_name && (
-                        <>
-                          {' '}
-                          <span className="o">{option.organization_name}</span>
-                        </>
-                      )}
-                    </button>
-                  ) : null,
-                )}
-                {answer[kind].more && (
+                {results.map((option) => (
+                  <button
+                    key={option.path}
+                    ref={option.at === index ? highlighted : undefined}
+                    id={`${id}-${option.at}`}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={option.at === index}
+                    className="result"
+                    onMouseMove={() =>
+                      option.at !== index && setHighlight({ answer, index: option.at })
+                    }
+                    onClick={() => choose(option)}
+                  >
+                    <span className="t">{option.name}</span>
+                    {option.organization_name && (
+                      <>
+                        {' '}
+                        <span className="o">{option.organization_name}</span>
+                      </>
+                    )}
+                  </button>
+                ))}
+                {more && (
                   <div className="result-more" role="presentation">
                     {MORE}
                   </div>

@@ -42,6 +42,27 @@ def linked(client):
     }
 
 
+@pytest.mark.parametrize(
+    ("section", "make"),
+    [("organizations", make_org), ("contacts", make_contact), ("deals", make_deal)],
+)
+def test_an_old_address_never_opens_a_newer_record(client, section, make):
+    old = f"/api/{section}/{make(client, name='Old')['id']}"
+    assert client.delete(old).status_code == 204
+    newer = make(client, name="Newer")
+    assert client.get(old).status_code == 404
+    assert client.patch(old, json={"name": "Edited in an old tab"}).status_code == 404
+    assert client.get(f"/api/{section}/{newer['id']}").json()["name"] == "Newer"
+
+
+def test_an_old_activity_id_never_reaches_a_newer_activity(client):
+    contact = make_contact(client)
+    old = f"/api/activities/{make_activity(client, contact_id=contact['id'])['id']}"
+    assert client.delete(old).status_code == 204
+    make_activity(client, contact_id=contact["id"])
+    assert client.delete(old).status_code == 404
+
+
 def test_organization_delete_impact(client, linked):
     impact = client.get(f"/api/organizations/{linked['org']['id']}/delete-impact").json()
     assert impact == {"contacts": 2, "deals": 3}

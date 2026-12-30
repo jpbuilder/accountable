@@ -1,19 +1,10 @@
 // Deals (R6): the list with the stage filter, the detail view with the timeline, and the deal form.
 // The Pipeline uses the same form to add a deal straight into a column.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ApiError,
-  api,
-  keys,
-  refreshAfterDelete,
-  refreshAll,
-  useMe,
-  type Deal,
-  type DealImpact,
-} from '../api';
+import { ApiError, api, keys, refreshAfterDelete, useMe, type Deal, type DealImpact } from '../api';
 import {
   STAGES,
   STAGE_LABELS,
@@ -31,7 +22,7 @@ import {
 import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import { checkName, Field, focusFirstError, onlyErrors, placeErrors } from '../ui/Field';
+import { checkName, Field, onlyErrors } from '../ui/Field';
 import { LatePill, StagePill } from '../ui/Pill';
 import {
   DataTable,
@@ -42,6 +33,7 @@ import {
   type Column,
 } from '../ui/Table';
 import { TimelinePanel } from '../ui/Timeline';
+import { useSave } from '../ui/useSave';
 import { useOrganizationOptions } from './Contacts';
 
 const COLUMNS: Column<Deal>[] = [
@@ -447,21 +439,6 @@ function dealChanges(
   return body;
 }
 
-/** Where a failed save's errors go: beside their fields, or one message for the form. */
-function saveErrors(
-  error: unknown,
-  fixedStage?: Stage,
-): { errors: Record<string, string>; formError: string } {
-  if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
-    // With a fixed stage there is no stage field, so a stage error is shown for the whole form.
-    return placeErrors(
-      error.fields,
-      fixedStage ? DEAL_FIELDS.filter((field) => field !== 'stage') : DEAL_FIELDS,
-    );
-  }
-  return { errors: {}, formError: 'The deal did not save. Try again.' };
-}
-
 function DealFields({
   deal,
   onClose,
@@ -471,13 +448,11 @@ function DealFields({
   onClose: () => void;
   fixedStage?: Stage;
 }) {
-  const queryClient = useQueryClient();
   const organizations = useOrganizationOptions();
   const contacts = useQuery({
     queryKey: keys.allContacts,
     queryFn: () => api.contacts({ sort: 'name' }),
   });
-  const formRef = useRef<HTMLFormElement>(null);
   // The values the form opened with, kept for the whole life of the form (it is keyed by deal).
   const [initial] = useState(() => initialValues(deal, fixedStage));
   const [values, setValues] = useState<DealValues>(initial);
@@ -490,13 +465,12 @@ function DealFields({
   const closeDate = closeTouched
     ? values.close_date
     : defaultCloseDate(values.stage, deal, timezone);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) focusFirstError(formRef.current);
-  }, [errors]);
+  const { formRef, errors, formError, busy, save } = useSave({
+    record: 'deal',
+    // With a fixed stage there is no stage field, so a stage error is shown for the whole form.
+    fields: fixedStage ? DEAL_FIELDS.filter((field) => field !== 'stage') : DEAL_FIELDS,
+    onClose,
+  });
 
   const set = (field: keyof DealValues) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -519,23 +493,13 @@ function DealFields({
     // Blank and never typed: the team's time zone has not loaded. The server sets the date.
     const dateFromServer = !closeTouched && closeDate === '';
     if (dateFromServer) delete found.close_date;
-    setErrors(found);
-    setFormError('');
-    if (Object.keys(found).length > 0) return;
-    const full = dealFromValues(shown, probabilityTouched);
-    if (dateFromServer) delete full.close_date;
-    setBusy(true);
-    try {
-      if (deal) await api.updateDeal(deal.id, dealChanges(full, deal, closeTouched, initial));
-      else await api.createDeal(full);
-      await refreshAll(queryClient);
-      onClose();
-    } catch (error) {
-      setBusy(false);
-      const failed = saveErrors(error, fixedStage);
-      setErrors(failed.errors);
-      setFormError(failed.formError);
-    }
+    await save(found, () => {
+      const full = dealFromValues(shown, probabilityTouched);
+      if (dateFromServer) delete full.close_date;
+      return deal
+        ? api.updateDeal(deal.id, dealChanges(full, deal, closeTouched, initial))
+        : api.createDeal(full);
+    });
   }
 
   return (

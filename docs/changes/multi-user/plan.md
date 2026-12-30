@@ -13,7 +13,7 @@ The tables, the migrations, who did what, today, and the search endpoint.
 | File | Change |
 |---|---|
 | `backend/app/db.py` | A Postgres engine beside the SQLite one. `migrate()` in place of `create_tables()`. A `lower` for SQLite that handles every letter. The Postgres advisory lock in `write_transaction` and around `migrate()`. |
-| `backend/app/migrations/env.py`, `script.py.mako`, `versions/0001_first_tables.py`, `versions/0002_people.py` (new) | 0001 makes the tables as they are today. 0002 adds `people` and the `created_by` and `updated_by` columns. A local file from before the migrations is marked as having 0001, then gets 0002. |
+| `backend/app/migrations/env.py`, `script.py.mako`, `versions/0001_first_tables.py`, `versions/0002_people.py`, `0003_ids_are_never_used_again.py` (new) | 0001 makes the tables as they are today. 0002 adds `people` and the `created_by` and `updated_by` columns. A local file from before the migrations is marked as having 0001, then gets 0002. |
 | `backend/app/crm/tables.py` | `people`, the two columns on four tables, and `BigInteger` for `value_cents`. |
 | `backend/app/crm/people.py` (new) | Saves a person's row with each write. Adds the names to what is read. |
 | `backend/app/crm/search.py` (new) | The top bar's search. |
@@ -59,6 +59,7 @@ Signing in, the top bar, the search box, the user menu, the theme, and all the s
 | `frontend/src/pages/SignIn.tsx` (new) | The sign-in screen. |
 | `frontend/src/ui/AppShell.tsx` | The top bar in, the Dark mode switch out. |
 | `frontend/src/ui/TopBar.tsx`, `SearchAll.tsx`, `UserMenu.tsx` (new) | The top bar, the search box and the user menu. |
+| `frontend/src/ui/useSave.ts` (new), `ActivityForm.tsx`, `pages/Organizations.tsx`, `Contacts.tsx`, `Deals.tsx` | The steps of saving, shared by the four record forms, from the independent review. |
 | `frontend/src/styles/tokens.css`, `global.css` | The floating panel tokens, and the styles for every new piece, `AddedBy` included. |
 | `frontend/src/test/render.tsx`, `setup.ts` | A signed-in person by default. |
 | `frontend/src/auth.test.ts`, `api.test.ts`, `pages/SignIn.test.tsx`, `ui/TopBar.test.tsx`, `ui/SearchAll.test.tsx`, `ui/UserMenu.test.tsx` (new) | See Proof. |

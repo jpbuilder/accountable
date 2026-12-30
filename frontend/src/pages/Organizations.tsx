@@ -1,6 +1,6 @@
 // Organizations (R4): the list, the detail view and the organization form.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,7 +8,6 @@ import {
   api,
   keys,
   refreshAfterDelete,
-  refreshAll,
   type Organization,
   type OrganizationImpact,
 } from '../api';
@@ -16,17 +15,10 @@ import { formatDate, money, plural } from '../format';
 import { AddedBy } from '../ui/AddedBy';
 import { MissingRecord, Page, parseRecordId, Status } from '../ui/AppShell';
 import { ConfirmDialog, Dialog, useConfirm } from '../ui/Dialog';
-import {
-  changedFields,
-  checkLength,
-  checkName,
-  Field,
-  focusFirstError,
-  onlyErrors,
-  placeErrors,
-} from '../ui/Field';
+import { changedFields, checkLength, checkName, Field, onlyErrors } from '../ui/Field';
 import { LatePill, StagePill, StatusPill } from '../ui/Pill';
 import { DataTable, TableLink, SearchBox, useListState, type Column } from '../ui/Table';
+import { useSave } from '../ui/useSave';
 
 export const INDUSTRY_SUGGESTIONS = [
   'Software',
@@ -296,21 +288,17 @@ function OrganizationFields({
   organization: Organization | null;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState({
     name: organization?.name ?? '',
     website: organization?.website ?? '',
     industry: organization?.industry ?? '',
     notes: organization?.notes ?? '',
   });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) focusFirstError(formRef.current);
-  }, [errors]);
+  const { formRef, errors, formError, busy, save } = useSave({
+    record: 'organization',
+    fields: ['name', 'industry', 'website', 'notes'],
+    onClose,
+  });
 
   const set = (field: keyof typeof values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -323,31 +311,18 @@ function OrganizationFields({
       industry: checkLength(values.industry, 200),
       notes: checkLength(values.notes, 5000),
     });
-    setErrors(found);
-    setFormError('');
-    if (Object.keys(found).length > 0) return;
-    const body = {
-      name: values.name.trim(),
-      website: values.website.trim(),
-      industry: values.industry.trim(),
-      notes: values.notes.trim(),
-    };
-    setBusy(true);
-    try {
+    await save(found, () => {
+      const body = {
+        name: values.name.trim(),
+        website: values.website.trim(),
+        industry: values.industry.trim(),
+        notes: values.notes.trim(),
+      };
       // An edit sends only what changed, so a form opened on older data cannot undo a later change.
-      if (organization)
-        await api.updateOrganization(organization.id, changedFields(body, { ...organization }));
-      else await api.createOrganization(body);
-      await refreshAll(queryClient);
-      onClose();
-    } catch (error) {
-      setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
-        const placed = placeErrors(error.fields, ['name', 'industry', 'website', 'notes']);
-        setErrors(placed.errors);
-        setFormError(placed.formError);
-      } else setFormError('The organization did not save. Try again.');
-    }
+      return organization
+        ? api.updateOrganization(organization.id, changedFields(body, { ...organization }))
+        : api.createOrganization(body);
+    });
   }
 
   return (

@@ -132,6 +132,11 @@ The end-to-end tests start their own servers on ports 8010 and 5180 (8020 and 51
   - The checks caught: the restart test failed once with a 502, because Vite reloaded the open page before the new backend was up. The test now leaves the page first (`persistence.spec.ts`). Two checks at once in one folder failed on the shared coverage folder, and the end-of-turn hook failed twice on a file another agent was half way through changing.
   - Improve, from `docs/IMPROVE.md`: `AGENTS.md` now covers stale lines in the docs, running one check at a time, and end-to-end tests that fail only sometimes. `docs/REVIEW.md`'s Security pass checks badly written secrets.
   - Open, for the owner: whether to turn on Row Level Security, a second lock on the tables besides the data API being off.
+- Independent review of `multi-user`, 30 Dec 2026, in `docs/INDEPENDENT_REVIEW.md`: 2 Important findings and 2 on readability. It came after `main` was merged and pushed at `7c3f411`, so its fixes go on top.
+  - An old link could open a newer record on SQLite, because deleting the newest record freed its id. An old tab could also change or delete the wrong one. Migration 0003 stops it, and keeps every record. The new tests fail without it.
+  - A database from the course's `week1day5-end` can't start here. No migration was written: that is a separate version of the app. `architecture.md` now says to keep the databases apart.
+  - Search worked out a result's group from its address. Each group now holds its own results (`SearchAll.tsx`).
+  - The four record forms repeated the steps of saving. They now share `ui/useSave.ts`, with nothing changed on screen.
 
 ## Decisions made during the build
 

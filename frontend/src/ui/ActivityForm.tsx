@@ -1,12 +1,12 @@
 // The activity form (R9), used by the contact and deal pages. Log a note, call or email, with an
 // optional follow-up date; the done checkbox shows once a follow-up date is set.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { ApiError, api, refreshAll, type Activity } from '../api';
+import { useState, type FormEvent } from 'react';
+import { api, type Activity } from '../api';
 import { ACTIVITY_LABELS, fromLocalInput, toLocalInput, type ActivityType } from '../format';
 import { Dialog } from './Dialog';
-import { checkLength, Field, focusFirstError, onlyErrors, placeErrors } from './Field';
+import { checkLength, Field, onlyErrors } from './Field';
+import { useSave } from './useSave';
 
 export type ActivityTarget = { contact_id: number } | { deal_id: number };
 
@@ -48,8 +48,6 @@ function ActivityFields({
   activity,
   now,
 }: Omit<ActivityFormProps, 'open'> & { now: () => Date }) {
-  const queryClient = useQueryClient();
-  const formRef = useRef<HTMLFormElement>(null);
   // Fixed on first render, so a save can tell whether the time was changed (only then is it sent).
   const [initialWhen] = useState(() =>
     activity ? toLocalInput(new Date(activity.occurred_at)) : toLocalInput(now()),
@@ -59,13 +57,11 @@ function ActivityFields({
   const [when, setWhen] = useState(initialWhen);
   const [followUp, setFollowUp] = useState(activity?.follow_up_date ?? '');
   const [done, setDone] = useState(activity?.is_done ?? false);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) focusFirstError(formRef.current);
-  }, [errors]);
+  const { formRef, errors, formError, busy, save } = useSave({
+    record: 'activity',
+    fields: ['description', 'occurred_at', 'follow_up_date'],
+    onClose,
+  });
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
@@ -81,30 +77,18 @@ function ActivityFields({
   async function submit(event: FormEvent) {
     event.preventDefault();
     const found = validate();
-    setErrors(found);
-    setFormError('');
-    if (Object.keys(found).length > 0) return;
-    const body: Partial<Activity> = {
-      type,
-      description: description.trim(),
-      follow_up_date: followUp || null,
-      is_done: followUp ? done : false,
-    };
-    if (!activity || when !== initialWhen) body.occurred_at = fromLocalInput(when);
-    setBusy(true);
-    try {
-      if (activity) await api.updateActivity(activity.id, body);
-      else await api.createActivity({ ...body, ...target });
-      await refreshAll(queryClient);
-      onClose();
-    } catch (error) {
-      setBusy(false);
-      if (error instanceof ApiError && Object.keys(error.fields).length > 0) {
-        const placed = placeErrors(error.fields, ['description', 'occurred_at', 'follow_up_date']);
-        setErrors(placed.errors);
-        setFormError(placed.formError);
-      } else setFormError('The activity did not save. Try again.');
-    }
+    await save(found, () => {
+      const body: Partial<Activity> = {
+        type,
+        description: description.trim(),
+        follow_up_date: followUp || null,
+        is_done: followUp ? done : false,
+      };
+      if (!activity || when !== initialWhen) body.occurred_at = fromLocalInput(when);
+      return activity
+        ? api.updateActivity(activity.id, body)
+        : api.createActivity({ ...body, ...target });
+    });
   }
 
   return (
